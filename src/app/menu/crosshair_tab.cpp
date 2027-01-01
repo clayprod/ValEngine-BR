@@ -187,6 +187,9 @@ void App::crosshairProfiles() {
         else if (parseCode(copied, fresh, crosshairNotice)) {
             crosshairNotice = "Profile imported.";
             return add(std::move(fresh));
+        } else if (const std::string why = crosshairNotice; parseCode(copied, fresh, crosshairNotice, true)) {
+            crosshairNotice = "Profile imported, without a part it does not know (" + why + ").";
+            return add(std::move(fresh));
         }
     }
     if (kit.side("RESET PROFILE")) kit.ask("reset crosshair");

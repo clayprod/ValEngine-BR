@@ -144,8 +144,12 @@ namespace {
     };
 }
 
-bool parseCode(const std::string& code, Crosshair& c, std::string& error) {
+bool parseCode(const std::string& text, Crosshair& c, std::string& error, bool loose) {
     std::vector<std::string> p(1);
+    std::string code = text;
+    if (const size_t at = text.find("0;"); loose && at != text.npos) code = text.substr(at);
+    std::erase_if(code, [&](char q) { return loose && (q == '"' || q == '\'' || q == '`'); });
+    bool skips = false;  // in a section it does not know
     for (char q : code)
         if (q == ';') p.emplace_back();
         else if (!std::isspace(static_cast<unsigned char>(q)))
@@ -163,11 +167,22 @@ bool parseCode(const std::string& code, Crosshair& c, std::string& error) {
     for (size_t i = 1; i < p.size();) {
         if (p[i] == "P" || p[i] == "A" || p[i] == "S") {
             s = p[i][0];
+            skips = false;
             if (!views.insert(s).second) {
                 error = "Section " + p[i] + " appears twice";
                 return false;
             }
             i++;
+            continue;
+        }
+        if (loose && p[i].size() == 1 && std::isupper(static_cast<unsigned char>(p[i][0]))) {
+            skips = true;
+            i++;
+            continue;
+        }
+        if (loose && (i + 1 >= p.size() || p[i].empty())) break;
+        if (skips) {
+            i += 2;
             continue;
         }
         if (i + 1 >= p.size() || p[i].empty()) {
@@ -179,7 +194,7 @@ bool parseCode(const std::string& code, Crosshair& c, std::string& error) {
         l.value = p[i + 1];
         section(l, s, n);
         if (!l.found) n.others.push_back({std::string(1, s) + ":" + p[i], p[i + 1]});
-        else if (!l.suits) {
+        else if (!l.suits && !loose) {
             error = "Invalid value: " + p[i] + ";" + p[i + 1];
             return false;
         }
