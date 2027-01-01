@@ -152,7 +152,7 @@ std::optional<Vec3> DefenseDrill::appear(size_t which, const std::vector<Bot>& l
     last_ = spot;
     gap_ = plan_.gap * between(.6f, 1.4f);
     // one that starts next to it may come along
-    if (!followed && rng_() % 100 < 50) {
+    if (plan_.atOnce > 1 && !followed && rng_() % 100 < 50) {
         std::vector<size_t> near;
         for (size_t i = 0; i < plan_.spots.size(); i++)
             if (i != *spot && away(plan_.spots[i].pos - s.pos) < 600) near.push_back(i);
