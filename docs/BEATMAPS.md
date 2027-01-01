@@ -37,5 +37,7 @@ Only the first line, `video` and the orbs are needed.
 
 ## From osu!
 
-`python tools/osu_to_beatmap.py <beatmaps folder> <.osz files or a folder>` turns osu! beatmaps into songs, a normal, a hard and an insane
-version of each. It needs Python and ffmpeg.
+In the menu, "Import from osu!" takes an `.osz` downloaded from osu.ppy.sh; one put in `beatmaps/` goes in by itself. Each song gets five levels.
+
+`python tools/osu_to_beatmap.py <beatmaps folder> <.osz files or a folder>` does the same and keeps the video of the
+beatmap. It needs Python and ffmpeg.

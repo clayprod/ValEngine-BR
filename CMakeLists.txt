@@ -47,6 +47,7 @@ add_library(val_rules STATIC
   src/game/maps/teleporters.cpp
   src/game/rhythm/auto_map.cpp
   src/game/rhythm/beatmap.cpp
+  src/game/rhythm/osu_map.cpp
   src/game/rhythm/rhythm_game.cpp
   src/game/rhythm/spectrum.cpp
   src/game/settings/keys.cpp
@@ -157,6 +158,7 @@ add_executable(ValEngine WIN32
   src/app/options.cpp
   src/app/refresher.cpp
   src/app/rhythm/hit_sounds.cpp
+  src/app/rhythm/osu_import.cpp
   src/app/rhythm/rhythm_editor.cpp
   src/app/rhythm/rhythm_stage.cpp
   src/app/rhythm/rhythm_view.cpp

@@ -1,4 +1,4 @@
-"""Turns osu! beatmaps into songs of the rhythm mode: each one becomes a folder with its .mp4 and three beatmaps, normal, hard and insane.
+"""Turns osu! beatmaps into songs of the rhythm mode: each one becomes a folder with its .mp4 and five beatmaps, from easy to extreme.
 
     python tools/osu_to_beatmap.py <beatmaps folder of ValEngine> <.osz, .zip, .7z or a folder of them> ...
 
@@ -9,9 +9,11 @@ import sys, re, io, zipfile, subprocess, tempfile, bisect
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 LEVELS = (  # gap: least time between orbs (s); pace: orbs per second; jump: farthest one = a + b * time, in heights of the screen
+    dict(name="easy", gap=.45, pace=1.3, approach=1100, size=.100, perfect=90, late=250, jump=(.12, .8)),
     dict(name="normal", gap=.30, pace=2.2, approach=900, size=.090, perfect=80, late=220, jump=(.15, 1.0)),
     dict(name="hard", gap=.155, pace=3.4, approach=720, size=.080, perfect=65, late=180, jump=(.18, 1.1)),
-    dict(name="insane", gap=.115, pace=5.0, approach=580, size=.070, perfect=55, late=150, jump=(.22, 1.5)))
+    dict(name="insane", gap=.115, pace=5.0, approach=580, size=.070, perfect=55, late=150, jump=(.22, 1.5)),
+    dict(name="extreme", gap=.115, pace=7.0, approach=480, size=.062, perfect=45, late=125, jump=(.28, 1.9)))
 def parse(t):
     s = {}; k = None
     for l in t.replace("\r", "").split("\n"):

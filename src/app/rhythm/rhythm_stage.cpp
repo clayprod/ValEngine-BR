@@ -26,6 +26,14 @@ namespace {
     constexpr wchar_t kBestExtension[] = L".best";
     constexpr int kNoticedCombo = 10;
 
+    bool isPackage(const std::filesystem::path& file) { return _wcsicmp(file.extension().c_str(), L".osz") == 0; }
+
+    // A song without an image: the video is only its sound.
+    bool isSound(const std::filesystem::path& file) {
+        constexpr const wchar_t* kSounds[]{L".mp3", L".ogg", L".wav", L".m4a", L".flac"};
+        return std::any_of(std::begin(kSounds), std::end(kSounds), [&](const wchar_t* k) { return _wcsicmp(file.extension().c_str(), k) == 0; });
+    }
+
     std::filesystem::path bestFile(std::filesystem::path song) { return song.replace_extension(kBestExtension); }
 
     // Changes when an orb or the judging does.
@@ -78,6 +86,7 @@ void RhythmStage::listSongs() {
     std::error_code e;
     for (std::filesystem::recursive_directory_iterator f(folder_, std::filesystem::directory_options::skip_permission_denied, e), end;
         !e && f != end; f.increment(e)) {
+        if (f.depth() == 0 && isPackage(f->path())) packages_.push_back(f->path());
         if (f->path().extension() != kExtension) continue;
         std::error_code gone;
         const auto changed = f->last_write_time(gone);
@@ -128,12 +137,34 @@ void RhythmStage::finishSong() {
     keepBest();
 }
 
+void RhythmStage::importSongs() {
+    if (importing_.valid()) {
+        if (importing_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        const OsuImport r = importing_.get();
+        const std::filesystem::path package = seen_.back();
+        notice_ = r.error.empty() ? r.title + " is in the list" : textOf(package.filename()) + ": " + r.error;
+        // who was put in the folder goes with its song, and is not imported again
+        std::error_code e;
+        if (r.error.empty() && package.parent_path() == folder_) std::filesystem::rename(package, r.folder / package.filename(), e);
+        listSongs();
+    }
+    while (!packages_.empty()) {
+        const std::filesystem::path next = packages_.back();
+        packages_.pop_back();
+        if (std::find(seen_.begin(), seen_.end(), next) != seen_.end()) continue;
+        seen_.push_back(next);
+        notice_ = "Importing " + textOf(next.stem()) + "...";
+        importing_ = std::async(std::launch::async, importOsz, next, folder_);
+        return;
+    }
+}
+
 bool RhythmStage::open(const std::filesystem::path& file) {
     Beatmap m;
     if (!loadBeatmap(file, m, notice_)) return false;
     notice_.clear();
     // the same video stays open: opening it again would take a moment
-    if (m.video != map_.video || !video_.isReady()) video_.open(m.video, !showsVideo_);
+    if (m.video != map_.video || !video_.isReady()) video_.open(m.video, !showsVideo_ || isSound(m.video));
     map_ = std::move(m);
     file_ = file;
     return true;
@@ -207,10 +238,14 @@ void RhythmStage::update(float dt, bool playing, float volume, const Settings& s
         }
     }
     video_.setVolume(musicGain(volume));
-    showsVideo_ = settings.musicVideo > 0;
+    importSongs();
+    showsVideo_ = settings.musicVideo > 0 && !isSound(map_.video);
     video_.update(editor_ ? settings.editorVideo > 0 : showsVideo_);
     if (const auto chosen = picker_.poll(); !chosen.empty()) {
-        if (editor_) editor_->changeVideo(chosen);
+        if (isPackage(chosen)) {
+            std::erase(seen_, chosen);  // asked for again, it goes again
+            packages_.push_back(chosen);
+        } else if (editor_) editor_->changeVideo(chosen);
         else createSong(chosen);
     }
     if (editor_) return editor_->update(dt);
@@ -367,7 +402,7 @@ void RhythmStage::deleteSong() {
 
 void RhythmStage::edit(const std::filesystem::path& file, bool isNew) {
     if (!open(file)) return;
-    if (video_.isOnlySound()) video_.open(map_.video);  // the editor always needs the image
+    if (video_.isOnlySound() && !isSound(map_.video)) video_.open(map_.video);  // the editor always needs the image
     video_.pause();
     phase_ = Phase::Loading;
     editor_ = std::make_unique<RhythmEditor>(file_, map_, isNew, video_, picker_, window_);
@@ -396,6 +431,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     // files put in the folder by hand show up by themselves
     if (ImGui::GetTime() - listedAt_ > 2 && !ImGui::IsAnyItemActive()) listSongs();
     if (kit.side("NEW SONG FROM A VIDEO")) picker_.open(window_);
+    if (kit.side("IMPORT FROM OSU!")) picker_.open(window_, true);
     if (kit.side("OPEN THE FOLDER")) {
         std::error_code e;
         std::filesystem::create_directories(folder_, e);
@@ -407,7 +443,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     const ImGuiTextFilter filter(filter_);
     kit.beginList("songs", MenuKit::kUnderSubtabs);
     kit.section("SONGS");
-    if (songs_.empty()) kit.note("No songs yet. Choose an MP4 video and place the orbs over it, or put .beatmap files in the folder.");
+    if (songs_.empty()) kit.note("No songs yet. Download one from osu.ppy.sh and import its .osz, or choose an MP4 video and place the orbs over it.");
     for (const Song& s : songs_) {
         const std::string where = textOf(s.file.lexically_relative(folder_));
         if (!filter.PassFilter((s.title + " " + where).c_str())) continue;
@@ -428,7 +464,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     kit.section("WHILE PLAYING");
     kit.onOff("Show the Video", settings.musicVideo);
     kit.onOff("Fail When the Health Runs Out", settings.musicFail, "Each miss takes health and each good hit gives some back. Off, the song always goes to its end.");
-    kit.onOff("Weapon Recoil", settings.musicRecoil, "Off, each shot goes exactly where the crosshair is, however fast the song asks for them.");
+    kit.onOff("Recoil and Spread", settings.musicRecoil, "On, the weapons shoot as in the game. Off, each shot goes exactly where the crosshair is, however fast the song asks for them.");
     kit.onOff("Kill Banner on Each Perfect", settings.musicBanner);
     kit.endList();
     const bool owns = !toDelete_.file.empty() && ownsVideo(toDelete_);

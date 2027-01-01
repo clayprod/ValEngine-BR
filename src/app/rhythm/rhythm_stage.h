@@ -1,6 +1,7 @@
 // The rhythm mode while the application runs: the list of songs, the place with its orbs, the video, the match and its score.
 #pragma once
 #include "app/menu/menu_kit.h"
+#include "app/rhythm/osu_import.h"
 #include "app/rhythm/rhythm_editor.h"
 #include "app/rhythm/rhythm_view.h"
 #include "app/rhythm/space_scene.h"
@@ -86,6 +87,7 @@ private:
     void finishSong();
 
     void listSongs();  // the folder and its subfolders; only files that changed are read again
+    void importSongs();  // the packages of osu!, one at a time: the chosen one and the ones put in the folder
     void copySong(const std::filesystem::path& file);
     void deleteSong();
     bool ownsVideo(const Song& song) const;  // the video is in the beatmaps folder and no other beatmap uses it
@@ -112,6 +114,8 @@ private:
     bool deletesVideo_ = false;
     Beatmap map_;
     std::string notice_;
+    std::vector<std::filesystem::path> packages_, seen_;  // .osz still to import, and the ones already tried
+    std::future<OsuImport> importing_;
     VideoPlayer video_;
     Screen screen_;
     SpaceScene space_;

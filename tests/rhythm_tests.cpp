@@ -1,5 +1,6 @@
 // Beatmap files, timing windows, hold orbs and the clock of the song.
 #include "game/rhythm/auto_map.h"
+#include "game/rhythm/osu_map.h"
 #include "game/rhythm/rhythm_game.h"
 #include "game/rhythm/spectrum.h"
 #include <algorithm>
@@ -170,6 +171,24 @@ int main() {
     g.start(row);
     g.update(60);
     verifies("who does not shoot runs out of health", g.health == 0 && g.accuracy() == 0);
+
+    // osu!: 120 BPM, a circle on each half beat, a circle off the beat, a long and a short slider
+    std::string osu = "osu file format v14\r\n[General]\r\nAudioFilename: a b.mp3\r\nMode: 0\r\n[Metadata]\r\nTitle:Song\r\nArtist:Band\r\n[Difficulty]\r\nSliderMultiplier:1\r\n[TimingPoints]\r\n0,500,4,2,1,60,1,0\r\n[HitObjects]\r\n";
+    for (int k = 4; k < 64; k++) osu += std::to_string(k % 2 * 512) + ",192," + std::to_string(k * 250) + ",1,0,0:0:0:0:\r\n";
+    osu += "0,0,16100,1,0\r\n100,100,17000,2,0,L|500:100,1,400\r\n100,100,20000,2,0,L|150:100,2,25\r\n";
+    OsuMap o;
+    verifies("reads osu!", readOsuMap(osu, o) && o.title == "Song" && o.artist == "Band" && o.audio == "a b.mp3" && o.notes.size() == 65);
+    verifies("the ends of a short slider are notes", o.notes[63].time == 20.125 && o.notes[63].x == 125 && o.notes[64].time == 20.25 && o.notes[64].x == 100);
+    const auto levels = osuLevels({o});
+    bool onBeats = levels.size() == 5, harder = true;
+    for (size_t k = 0; k < levels.size(); k++) {
+        for (const Orb& q : levels[k].second.orbs) onBeats &= std::fabs(q.time * 8 - std::round(q.time * 8)) < 1e-6 && q.x >= .07f && q.x <= .93f;
+        if (k) harder &= levels[k].second.orbs.size() >= levels[k - 1].second.orbs.size() && levels[k].second.approach < levels[k - 1].second.approach;
+    }
+    verifies("five levels, all on the beat and each one harder", onBeats && harder);
+    const auto& hard = levels[2].second.orbs;
+    verifies("a long slider is a hold", std::any_of(hard.begin(), hard.end(), [](const Orb& q) { return q.type == OrbType::Hold && q.time == 17 && q.hold == 2000; }));
+    verifies("not another mode", !readOsuMap("[General]\nMode: 3\n" + osu.substr(osu.find("[Metadata]")), o) && !readOsuMap("nothing", o));
 
     SongClock c;
     c.restart(0);

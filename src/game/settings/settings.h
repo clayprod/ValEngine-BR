@@ -27,7 +27,7 @@ struct Settings {
     float musicVideo = 0, editorVideo = 1;  // the video of the song: behind the orbs while playing, and in the beatmap editor
     float editorSnap = 0;  // beatmap editor: orbs stick to the beat grid; off, orbs go exactly where they are put
     float hitVolume = .6f, hitSound = 0;  // rhythm mode; hitSound: position in the list of hit_sounds.cpp
-    float musicRecoil = 0;  // off, a shot goes exactly where the crosshair is
+    float musicRecoil = 1;  // the one of the game; off, a shot goes exactly where the crosshair is
     float musicFail = 1;  // the song ends when the health does
     float musicBanner = 0;  // kill banner on each perfect; off, as it covers the orbs
     float blood = 1;  // on bots: 1 blood, 0 sparks
