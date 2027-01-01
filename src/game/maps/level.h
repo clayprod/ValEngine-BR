@@ -7,6 +7,7 @@
 #include "engine/render/renderer.h"
 #include "game/drills/drill.h"
 #include "game/player/movement.h"
+#include "game/player/ropes.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -33,6 +34,7 @@ struct Level {
     std::wstring file;  // empty when nothing was requested on the command line
     bool hasMap = false;  // true: drawn from map; false: drawn from blocks
     MapCpu map;
+    std::vector<Rope> ropes;
     World puddles;  // what is wet on the ground
     AirLight air;  // what lights weapons and people
     std::vector<Block> blocks;
@@ -48,6 +50,7 @@ struct Level {
     std::optional<DrillPlace> drill;  // the map is whole, and one part of it is used
     std::optional<Vec3> skyColor;  // linear light; empty: the renderer's own
     bool isSkinsRange = false;
+    bool isArena = false;
     bool isMenu = false;  // nobody plays here: the main menu is over it
     bool isBackdrop = false;  // the map is only seen: one walks on the blocks
     bool hasSun() const { return hasMap; }  // places in the sun and places in the shade
