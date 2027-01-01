@@ -76,20 +76,22 @@ int App::run(HINSTANCE instance) {
     if (!level.isMenu) startBots();
     if (test.on) testSettings();
     restartBots();
-    if (test.on && !test.drill.empty()) {
-        const auto file = drillsFolder() / (test.drill + ".drill");
-        placeCamera();
-        test.editor ? editDrill(file) : playDrill(file);
-    }
-    if (!options.drill.empty() && level.hasMap) {
-        placeCamera();
-        playDrill(options.drill);
-    }
     startReaders();
     connectCombat();
     hands = !test.on || !test.keys.empty() || test.mouse || test.mouseDown;
     startClock();
     startChat();
+    if (test.on && !test.drill.empty()) {
+        const auto file = drillsFolder() / (test.drill + ".drill");
+        placeCamera();
+        test.editor ? editDrill(file) : playDrill(file);
+        startClock();
+    }
+    if (!options.drill.empty() && level.hasMap) {
+        placeCamera();
+        playDrill(options.drill);
+        startClock();
+    }
     measures.openingMs = (now() - asked) * 1000;
     while (!ui.quit)
         if (!frame()) break;

@@ -113,8 +113,10 @@ Options readOptions() {
             t.yaw = float(_wtof(argv[9])) * 0.0174532925f;
         }
         readEnvironment(t);
-    } else if (argc >= 3 && std::wstring(argv[1]) == L"--map")
+    } else if (argc >= 3 && std::wstring(argv[1]) == L"--map") {
         o.map = argv[2];
+        if (argc >= 5 && std::wstring(argv[3]) == L"--drill") o.drill = argv[4];
+    }
     LocalFree(argv);
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
