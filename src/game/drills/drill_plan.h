@@ -17,6 +17,7 @@ struct DrillSpot {
     float yaw = 0;  // to where it looks; whoever comes from behind is not seen
     int gun = 13;  // see BotGun; -1: any of them
     bool crouched = false;  // while it waits
+    int often = 1;  // next to the other places: one of 10 has a bot ten times as much as one of 1
     std::optional<Vec3> opens;  // hides at pos and comes out to here when the player can be seen from it
     OpenWay way = OpenWay::Run;
     std::vector<Vec3> path;  // of a defense: where it goes from pos, one after the other; it stays at the last one
@@ -24,7 +25,7 @@ struct DrillSpot {
 };
 
 struct DrillPlan {
-    static constexpr int kMostSpots = 60, kMostBots = 30, kMostSteps = 24, kMostAtOnce = 10, kMostEnemies = 30;
+    static constexpr int kMostSpots = 60, kMostBots = 30, kMostSteps = 24, kMostAtOnce = 10, kMostEnemies = 30, kMostOften = 100;
     static constexpr float kLeastFuse = 5;
     std::string title = "New drill";
     std::string site;  // one of regionsOf(map); empty: others

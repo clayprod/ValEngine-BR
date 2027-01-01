@@ -121,6 +121,7 @@ void AttackDrill::begin() {
 }
 
 // Halves the map again and again, giving to each half its share of the bots: no part of it stays empty while another one is full.
+// The share is of how often its places have somebody, and not of how many they are.
 void AttackDrill::spread(std::vector<size_t> places, size_t count) {
     count = std::min(count, places.size());
     if (!count) return;
@@ -138,7 +139,12 @@ void AttackDrill::spread(std::vector<size_t> places, size_t count) {
     std::sort(places.begin(), places.end(), [&](size_t a, size_t b) { return alongX ? at(a).x < at(b).x : at(a).y < at(b).y; });
     // an odd one falls to either side
     const size_t half = (places.size() + rng_() % 2) / 2, rest = places.size() - half;
-    const float share = float(count) * float(half) / float(places.size());
+    const auto often = [&](size_t from, size_t to) {
+        float r = 0;
+        for (size_t k = from; k < to; k++) r += float(plan_.spots[places[k]].often);
+        return r;
+    };
+    const float share = float(count) * often(0, half) / often(0, places.size());
     const size_t first = std::clamp(size_t(share + between(0, 1)), count - std::min(count, rest), std::min(count, half));
     const auto middle = places.begin() + std::ptrdiff_t(half);
     spread({places.begin(), middle}, first);

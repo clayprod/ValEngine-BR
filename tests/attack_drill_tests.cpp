@@ -632,6 +632,31 @@ int main() {
         verifies("   and they shoot", float(shots), 20, 1e6f);
     }
 
+    // how often a place has somebody
+    for (const bool weighted : {false, true}) {
+        DrillPlan some = p;
+        some.spike.reset();
+        some.spots.clear();
+        for (int k = 0; k < 40; k++) {
+            DrillSpot q;
+            q.pos = {1500.f + float(k % 8) * 200, float(k / 8) * 200 - 400, 1};
+            if (weighted && k % 10 == 3) q.often = 20;
+            some.spots.push_back(q);
+        }
+        some.few = some.many = 25;
+        AttackDrill d(some, m, waysOf(p, m));
+        int usual = 0, rare = 0, bots = 0;
+        constexpr int kRounds = 400;
+        for (unsigned seed = 1; seed <= kRounds; seed++) {
+            d.reset(seed);
+            bots += int(d.drawn().size());
+            for (size_t i : d.drawn()) (i % 10 == 3 ? usual : rare)++;
+        }
+        verifies("ten bots in forty places", float(bots) / kRounds, 10, 10);
+        verifies(weighted ? "   the usual ones nearly always have somebody" : "   without saying how often, all alike", float(usual) / (4 * kRounds), weighted ? .85f : .18f, weighted ? 1.f : .32f);
+        verifies("   and the others now and then", float(rare) / (36 * kRounds), .1f, .3f);
+    }
+
     std::printf("%d failure(s)\n", failures);
     return failures != 0;
 }

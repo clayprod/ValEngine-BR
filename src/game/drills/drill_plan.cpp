@@ -28,7 +28,7 @@ bool DrillPlan::settle() {
         if (!good(spike->pos) || !std::isfinite(spike->yaw) || !std::isfinite(spike->seconds)) spike.reset();
         else spike->seconds = std::clamp(spike->seconds, kLeastFuse, Spike::kFuse);
     }
-    for (DrillSpot& s : spots) s.gun = std::clamp(s.gun, -1, 19);
+    for (DrillSpot& s : spots) s.gun = std::clamp(s.gun, -1, 19), s.often = std::clamp(s.often, 1, kMostOften);
     atOnce = std::clamp(atOnce, 1, kMostAtOnce);
     gap = std::isfinite(gap) ? std::clamp(gap, 0.f, 20.f) : 2;
     enemies = std::clamp(enemies, 0, kMostEnemies);
@@ -91,6 +91,8 @@ bool loadPlan(DrillPlan& plan, const std::filesystem::path& file) {
                 if (int way = 0; s >> way) q.way = OpenWay(std::clamp(way, 0, kOpenWays - 1));  // older files do not have it
                 p.spots.push_back(q);
             }
+        } else if (what == "often" && !p.spots.empty()) {
+            s >> p.spots.back().often;
         } else if (what == "path" && !p.spots.empty()) {
             Vec3 v;
             if (s >> v.x >> v.y >> v.z && good(v) && p.spots.back().path.size() < size_t(DrillPlan::kMostSteps)) p.spots.back().path.push_back(v);
@@ -137,6 +139,7 @@ bool savePlan(const DrillPlan& p, const std::filesystem::path& file) {
     for (const DrillSpot& s : p.spots) {
         out << "spot ";
         place(s.pos) << ' ' << s.yaw << ' ' << s.gun << ' ' << s.crouched << ' ' << int(s.way) << '\n';
+        if (s.often > 1) out << "often " << s.often << '\n';
         for (const Vec3& v : s.path) {
             out << "path ";
             place(v) << '\n';
