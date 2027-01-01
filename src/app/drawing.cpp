@@ -4,7 +4,8 @@
 void App::renderWorld(bool advance) {
     const Light light;
     const Camera& view = viewCamera();
-    if (level.hasMap) {
+    if (level.isSkinsRange && settings.rangeBackground > 0) rangeBackdrop.draw(renderer, view, settings, time);
+    else if (level.hasMap) {
         scene.draw(renderer, view, light);
         if (!level.glass.empty()) glass.draw(renderer, view, level.map.sun);
         if (level.sign) sign.draw(renderer, view, light.exposure, float(time));

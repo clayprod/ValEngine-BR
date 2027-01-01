@@ -1,7 +1,9 @@
 #include "game/settings/settings.h"
+#include "game/maps/alpine_range.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 
 static int failures = 0;
 
@@ -362,18 +364,64 @@ int main() {
     verifies("invisible wall holds the player", j.pos.x, 157, 158.1f);
     verifies("bullet goes through the invisible wall", invisible.raycast({0, 0, 60}, {1000, 0, 60}).found ? 1.f : 0.f, 0, 0);
 
+    {
+        World range;
+        addAlpineRange(range);
+        range.prepare();
+        j = onGround(a, range);
+        Command back;
+        back.forward = -1;
+        for (int i = 0; i < 215; ++i) stepMovement(j, back, a, range);
+        verifies("climbs to the elevated firing deck", j.pos.z, 143.9f, 145.f);
+        verifies("behind the top of the stairs", j.pos.x, -958.f, -600.f);
+        for (int i = -2; i <= 2; ++i)
+            verifies("clear sightline to each bot", range.sees({0,0,175}, {1500,240.f*i,114}) ? 1.f : 0.f, 1, 1);
+        verifies("solid backstop", range.raycast({0,0,175},{3000,0,175}).t * 3000, 2399.9f, 2400.1f);
+        for (int i = 0; i < 2; ++i) {
+            const Vec3 eye{0,0,175}, ray = Vec3{2360, i == 0 ? -1430.f : 1430.f, 290} - eye;
+            const auto contact = range.raycast(eye, eye + ray*1.1f);
+            const Vec3 at = eye + ray*(1.1f*contact.t);
+            verifies("plate face at 23.6 m along X", at.x, 2359.99f, 2360.01f);
+            verifies("exposed plate from spawn", float(alpinePlate(at)), float(i), float(i));
+        }
+        verifies("plate rim is a miss", float(alpinePlate({2360,1430,403})), -1, -1);
+        j = onGround(a, range);
+        j.pos.y = 525;
+        for (int i = 0; i < 220; ++i) stepMovement(j, w, a, range);
+        verifies("crate blocks the player", j.pos.x, 437.f, 438.1f);
+        verifies("crate stops a low shot", range.raycast({0,525,135},{1000,525,135}).t * 1000, 479.9f, 480.1f);
+        verifies("standing shot over the crate", range.raycast({0,525,175},{1000,525,175}).found ? 1.f : 0.f, 0, 0);
+    }
+
     Settings s;
     s.volume = 0.25f;
     s.gameFps = 60;
     const std::string file = (std::filesystem::temp_directory_path() / "engine_test.ini").string();
+    verifies("fresh drills start at Radiant", s.botsRank, 8, 8);
+    {
+        std::ofstream(file) << "bots_rank=3\nbots_shoot=1\n";
+        Settings old;
+        loadSettings(old, file);
+        verifies("existing rank is preserved", old.botsRank, 3, 3);
+    }
+    s.botsRank = 3;
     saveSettings(s, file);
     s.gameFps = 144;
+    s.rangeInfiniteAmmo = 0;
+    s.rangeBackground = float(RangeBackground::Image);
+    s.rangeImage = "C:/Practice/my range=01.png";
+    s.drillAmmo = 2;
     saveSettings(s, file);  // over the one before
     Settings l;
     loadSettings(l, file);
     std::filesystem::remove(file);
     verifies("saves and loads the volume", l.volume, 0.25f, 0.25f);
     verifies("saves and loads the FPS", l.gameFps, 144, 144);
+    verifies("saves the Skins Range ammo toggle", l.rangeInfiniteAmmo, 0, 0);
+    verifies("saves the Skins Range background", l.rangeBackground, float(RangeBackground::Image), float(RangeBackground::Image));
+    verifies("keeps the custom image path intact", l.rangeImage == s.rangeImage ? 1.f : 0.f, 1, 1);
+    verifies("keeps drill ammo separate", l.drillAmmo, 2, 2);
+    verifies("can choose Gold again", l.botsRank, 3, 3);
     std::printf("%d failure(s)\n", failures);
     return failures ? 1 : 0;
 }

@@ -10,6 +10,8 @@
 
 // Settings the environment asks for, before the bots spawn.
 void App::testSettings() {
+    settings.rangeBackground = float(std::clamp(test.rangeBackground, 0, int(RangeBackground::Image)));
+    settings.rangeImage = test.rangeImage;
     if (!test.blood.empty()) settings.blood = test.blood[0] == '1' ? 1.f : 0.f;
     if (!test.voices.empty()) settings.narration = test.voices[0] == '1' ? 1.f : 0.f;
     if (!test.left.empty()) settings.leftHanded = test.left[0] == '1' ? 1.f : 0.f;
@@ -88,6 +90,17 @@ void App::testHunt() {
                 pitch = std::asin(d.z / n);
             }
         }
+}
+
+// Escape is handled by the window before the game polls the other keys.
+// Send transitions to the test's own window, including release after a long hold.
+void App::testEscape() {
+    const double t = elapsed();
+    const bool down = std::any_of(test.keys.begin(), test.keys.end(), [t](const FakeKey& k) {
+        return k.k == VK_ESCAPE && t >= k.from && t < k.until;
+    });
+    if (down != std::exchange(testEscapeDown, down))
+        SendMessageW(window, down ? WM_KEYDOWN : WM_KEYUP, VK_ESCAPE, down ? 1 : LPARAM(0xc0000001u));
 }
 
 // VAL_CLICKS: the mouse over the menus and the editor.
@@ -259,7 +272,8 @@ void App::testFinish() {
     }
     if (elapsed() <= test.time) return;
     if (drill) std::ofstream(test.folder / L"drill.txt") << "kills " << scoreboard.kills << " streak " << drill->number() << " of_skins "
-        << Weapon::match.total << " in_round " << Weapon::match.inRound << '\n';
+        << Weapon::match.total << " in_round " << Weapon::match.inRound << '\n'
+        << textOf(level.name) << ' ' << textOf(drillFile.filename()) << " session " << program.routine.size() << '\n';
     if (rhythm) std::ofstream(test.folder / L"rhythm.txt") << rhythm->summary() << " kills " << weapon.match.total << " in_round " << weapon.match.inRound << '\n';
     if (parts.count()) {
         std::ofstream f(test.folder / L"parts.txt");

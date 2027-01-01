@@ -47,6 +47,8 @@ template <class F> static void fields(Settings& a, F f) {
     f("show_info", a.showInfo, 0.f, 1.f);
     f("bots_weapon", a.botsGun, -1.f, 19.f);
     f("bots_rank", a.botsRank, 0.f, 8.f);
+    f("range_infinite_ammo", a.rangeInfiniteAmmo, 0.f, 1.f);
+    f("range_background", a.rangeBackground, 0.f, float(RangeBackground::Image));
     f("drill_ammo", a.drillAmmo, 0.f, 2.f);
     f("bots_armor", a.botsArmor, 0.f, 1.f);
     f("bots_hitboxes", a.botsHitboxes, 0.f, 1.f);
@@ -67,6 +69,10 @@ bool loadSettings(Settings& a, const std::string& file) {
         const auto p = line.find('=');
         if (p == std::string::npos) continue;
         const std::string name = line.substr(0, p);
+        if (name == "range_image") {
+            a.rangeImage = line.substr(p + 1);
+            continue;
+        }
         if (name == "crosshair") {
             std::string v = line.substr(p + 1);
             const auto t = v.find('\t');
@@ -101,6 +107,7 @@ bool loadSettings(Settings& a, const std::string& file) {
                 if (read[o] && k && k == a.keys.t[i][0]) a.keys.t[i][0] = 0;
     if (!crosshairs.empty()) a.crosshairs = std::move(crosshairs);
     a.currentCrosshair = std::floor(std::min(a.currentCrosshair, float(a.crosshairs.size() - 1)));
+    a.rangeBackground = std::floor(a.rangeBackground);
     return true;
 }
 
@@ -109,6 +116,7 @@ bool saveSettings(const Settings& a, const std::string& file) {
     std::ofstream out(fresh, std::ios::trunc);
     Settings copy = a;
     fields(copy, [&](const char* n, float& v, float, float) { out << n << '=' << v << '\n'; });
+    if (!a.rangeImage.empty()) out << "range_image=" << a.rangeImage << '\n';
     for (size_t i = 0; i < kActionCount; i++)
         out << kKeyPrefix << kActionInfos[i].lookupKey << '=' << a.keys.t[i][0] << ' ' << a.keys.t[i][1] << '\n';
     for (const Crosshair& c : a.crosshairs) out << "crosshair=" << c.name << '\t' << writeCode(c) << '\n';

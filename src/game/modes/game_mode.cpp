@@ -28,6 +28,7 @@ namespace {
     class SkinsRange : public OpenMap {
     public:
         bool hasBots(const Settings&) const override { return true; }
+        bool endlessMagazine(const Settings& s) const override { return s.rangeInfiniteAmmo > 0; }
 
         BotRules botRules(const Settings& s, bool playerAlive) const override {
             BotRules r = OpenMap::botRules(s, playerAlive);

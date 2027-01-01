@@ -44,13 +44,14 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_TIME`, `VAL_DT` | seconds until the capture; fixed step, for runs that repeat exactly |
 | `VAL_WEAPON`, `VAL_SKIN`, `VAL_REQUEST`, `VAL_SWAP` | weapon; skin file; skin by name; weapon to change to at 1 s |
 | `VAL_PIECES` | `1 2`: the second grip and the third side piece, instead of the roll, in the skins with pieces that vary (Recon, Phaseguard). With `VAL_SKIN`, the file says the grip |
+| `VAL_RANGE_BACKGROUND`, `VAL_RANGE_IMAGE` | Skins Range only. 0 original, 1 dark, 2 white, 3 black, 4 Alpine Range, 5 green screen, 6 local image (absolute PNG, JPG or BMP path) |
 | `VAL_HANDS` | agent of the player: hands and steps |
 | `VAL_LEFT` | `1` the left hand holds the weapons, `0` the right one |
 | `VAL_ACTION` | `shoot`, `shootaiming`, `shootalt`, `shootrelease`, `shootandequip`, `aim`, `aimshoot`, `shootaim`, `reload`, `reloadempty`, `inspect`, `cutaim`, `cutshot`, `twothenalt` (two quick shots and the alternate fire), `hunt` (aims at the nearest bot) |
 | `VAL_THEN` | actions in sequence: `inspect 1.5 reload 6` |
 | `VAL_STRIP` | frames of an action at exact instants: `equip 0.1 0.3 0.5`. With `time` in the place of the action, seconds since the start, to use with `VAL_KEYS` |
 | `VAL_SHOT` | instant of the shot of `cutshot` |
-| `VAL_KEYS`, `VAL_MOUSE`, `VAL_MOVE` | fake keys (`code from until ...`; 256 and 257, the wheel up and down, jump); mouse counts at 2 s (`across down`); turn and walk |
+| `VAL_KEYS`, `VAL_MOUSE`, `VAL_MOVE` | fake keys (`code from until ...`, 27 sends Esc to the test window, 256 and 257 simulate a mouse wheel jump), mouse counts at 2 s (`across down`), turn and walk |
 | `VAL_SETUP` | `1`: reads what is missing before opening the map, as outside the tests; an image every 5 s (`setup0`...). With a `--map` in an empty folder it is the first installation |
 | `VAL_BOTS`, `VAL_BOTS_MODE` | how many (on Ascent without a drill they appear around the player, only in tests); letters: `0`-`4` mode, `a` they shoot, `b` kill banner off, `c` hitboxes, `g` crouched, `h` HUD off, `m` chat off, `p` near, `s` no outline, `x` mode 1 |
 | `VAL_BOTS_GUN` | weapons of the bots, in order: `Ghost Odin` |
@@ -61,7 +62,8 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 | `VAL_RESOLUTION`, `VAL_TRUE_STRETCH`, `VAL_RENDER_SCALE` | `1440 1080`; `1` stretches the world too; in %. With a resolution, `VAL_CLICKS` is in its pixels |
 | `VAL_SHOP`, `VAL_FULLSCREEN`, `VAL_CROSSHAIR`, `VAL_TOGGLE`, `VAL_VOLUME`, `VAL_BLOOD`, `VAL_VOICES`, `VAL_TRACERS`, `VAL_BLOOM`, `VAL_NOFX` | interface, sound and image |
 | `VAL_SONG`, `VAL_SONG_FROM`, `VAL_EDITOR`, `VAL_NEW_SONG` | rhythm mode: beatmap to open, with its full path; second where it starts; `1` with the menu open shows the editor, and `VAL_NEW_SONG=1` makes it place the first orbs, which are saved in the file. `VAL_ACTION=hunt` plays the song |
-| `VAL_DRILL` | name of a file of `build/drills`, without extension: plays it on the map; with `VAL_EDITOR=1`, opens it in the editor, from `VAL_EYE`. Needs `VAL_BOTS` to show anybody |
+| `VAL_DRILL` | Name of a file in `build/drills` without extension, or a full preset name. Use `VAL_EDITOR=1` to edit from `VAL_EYE` and `VAL_BOTS` for opponents. |
+| `VAL_ROUTINE` | Space-separated training presets, e.g. `Ascent_0_1.preset Ascent_5_2.preset`. The test never changes the saved session. |
 | `VAL_CLIPBOARD` | what the clipboard has when the test starts: a drill code, a crosshair code. The one of the computer is not touched |
 | `VAL_SONG_VIDEO` | `1` shows the video of the song, in the game and in the editor; without it, the map |
 | `VAL_UPDATE` | `1` with the menu open presses the update button at 2 s. Only in a separate copy of the project |

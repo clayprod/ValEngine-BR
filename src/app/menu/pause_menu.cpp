@@ -38,12 +38,10 @@ void App::drawMenu() {
     std::string where = "BACK";  // in the Collection, it says what is open
     if (page == CollectionPage) where = shelf.agents ? "AGENT" : shelf.weapon.empty() ? "COLLECTION" : shelf.weapon == kKnife ? "MELEE" : shelf.weapon;
     for (char& c : where) c = char(std::toupper(static_cast<unsigned char>(c)));
-    const bool inside = page == CollectionPage && (!shelf.weapon.empty() || shelf.agents);
+    const bool inside = inCollectionDetail();
     if (!playing && kit.back(where.c_str())) {
-        if (inside) {
-            shelf.weapon.clear();
-            shelf.agents = false;
-        } else if (level.isMenu) page = MatchPage;
+        if (inside) shelf = {};
+        else if (level.isMenu) page = MatchPage;
         else ui.menuOpen = false;
     }
     const auto closes = [&] {
@@ -73,7 +71,7 @@ void App::drawMenu() {
         shelf = seen.shelf;
     }
     const int current = page;
-    if (page != CollectionPage || (shelf.weapon.empty() && !shelf.agents)) showcase.behindWanted.clear();
+    if (!inCollectionDetail()) showcase.behindWanted.clear();
     kit.body(seen.key(), false, leaves ? float((time - leftAt) / kLeaves) : 0, keepsSubtabs);
     if (leaves) ImGui::BeginDisabled();
     (this->*(level.isMenu && page == MatchPage ? &App::playPage : kEntries[current].draw))();
@@ -110,6 +108,7 @@ void App::matchSide() {
     std::string title = drill || editor ? drillTitle : rhythm ? "Rhythm" : level.isSkinsRange ? "Skins range" : textOf(level.name);
     for (char& c : title) c = char(std::toupper(static_cast<unsigned char>(c)));
     kit.sideTitle(editor ? "EDITING" : "PLAYING", title);
+    if (!editor && takesDrills()) practiceSession();
     if (!editor && kit.side("RESTART")) restartMatch();
     if (kit.side("CHANGE MODE")) go(L"Menu");
     if (kit.side("QUIT GAME")) kit.ask("quit");
@@ -164,6 +163,19 @@ void App::rangeRows() {
     kit.onOff("Armor", settings.botsArmor);
     kit.onOff("Show Hitboxes", settings.botsHitboxes);
     abilityRow();
+    if (level.isSkinsRange) {
+        kit.onOff("Infinite Ammo", settings.rangeInfiniteAmmo, "On keeps the magazine full. Off lets you practice reloading with unlimited reserve ammo.");
+        const auto before = settings.rangeBackground;
+        rangeBackdrop.menu(kit, settings, window);
+        if (before != settings.rangeBackground) {
+            impacts.clear();
+            const bool alpine = settings.rangeBackground == float(RangeBackground::Practice);
+            if (alpine != (before == float(RangeBackground::Practice))) {
+                setRoomGeometry(level, alpine);
+                backToStart();  // the new room may have a solid where the player was
+            }
+        }
+    }
 }
 
 // What some skins react to, without playing a whole match.

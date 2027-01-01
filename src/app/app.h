@@ -8,6 +8,7 @@
 #include "app/menu/skin_pictures.h"
 #include "app/options.h"
 #include "app/program.h"
+#include "app/range_background.h"
 #include "app/rhythm/hit_sounds.h"
 #include "app/rhythm/rhythm_stage.h"
 #include "app/window.h"
@@ -249,6 +250,11 @@ private:
 
     // menu/main_menu.cpp
     void playPage();
+    void practicePage();
+    void practiceSession();
+    void launchPractice(int index);
+    void loadRoutine();
+    void saveRoutine();
     bool placeCard(const std::wstring& map, ImVec2 at, ImVec2 size, const std::string& title, const std::string& about, bool isChosen = false);
     void mapsPage();
     void mapDrills(const std::wstring& map, const std::string& title);
@@ -268,6 +274,7 @@ private:
     void crosshairProfiles();
 
     // menu/collection.cpp: the only place where a skin is chosen
+    bool inCollectionDetail() const { return page == CollectionPage && (shelf.agents || !shelf.weapon.empty()); }
     void collectionPage();
     void collectionGrid();
     void collectionSlot(const std::string& weaponName, ImVec2 at, ImVec2 size);
@@ -312,6 +319,7 @@ private:
 
     // test_run.cpp: only with --test
     void testSettings();
+    void testEscape();
     void testHunt();
     void testClicks();
     void testRhythm();
@@ -325,6 +333,7 @@ private:
 
     const Options options;
     TestOptions test;
+    bool testEscapeDown = false;
 
     Program& program;
     Renderer& renderer;
@@ -339,6 +348,7 @@ private:
     MapParts parts;
     Sign sign;
     Glass glass;
+    RangeBackdrop rangeBackdrop;
     std::unique_ptr<RhythmStage> rhythm;  // only in the rhythm room
     std::unique_ptr<Drill> drill;  // only in a drill of a map
     std::string drillTitle, drillNotice, settingsNotice;

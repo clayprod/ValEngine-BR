@@ -44,6 +44,8 @@ struct TestOptions {
     std::string weapon, swapTo, skin, request, trace, hands, agent;
     bool hasPieces = false;
     unsigned grip = 0, side = 0;  // instead of the roll
+    std::string rangeImage;
+    int rangeBackground = 0;
     std::vector<std::string> botGuns;  // of each bot, in order
     float botsReload = -1;  // all of them held at this instant of the reload
     std::string bots, botsMode, blood, tracers, voices, left;

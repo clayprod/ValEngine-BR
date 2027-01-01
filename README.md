@@ -68,9 +68,17 @@ wrong; Enter opens it, with everything said so far, and the mouse wheel scrolls 
 In the rhythm mode you shoot orbs that follow a music video. The menu creates a song from any MP4 and opens its editor; the songs
 are saved in `beatmaps/`, and the ones put there by hand show up in the list ([file format](docs/BEATMAPS.md)).
 
-A map has drills: rounds in one part of it, which the main menu lists by side, attack or defense, and by bomb site. F5 starts one again.
+In Skins Range, open **Esc → Match → Bots** to switch **Infinite Ammo** on or off and choose a background.
+Alpine Range has stairs, cover and plates that light up when hit. In the Collection, Esc returns from a weapon or agent to the grid.
 
-You make them yourself: choose "Walk the map" in the main menu, and in the Match page of the Esc menu open the editor. There you fly over the map, click where each bot may be, and say its weapon, where it
+With Ascent installed, **Play → Drills** offers 96 presets. Filter by area, side or objective. Choose **Play** for one drill,
+or use **+** to queue drills in order. **Mix 6** replaces the queue with up to six drills from your current filters.
+Choose **Start Session**, then **Esc → Next Drill** to advance. F5 restarts the current drill. Editing a preset saves a separate copy.
+
+At Radiant, bots take longer to line up a shot after a large turn. They can crouch during a close spray, sidestep between bursts
+and fire shorter bursts at range. Change the rank in the match options.
+
+To make your own drill, choose "Walk the map" in the main menu and open the editor from the Match page of the Esc menu. There you fly over the map, click where each bot may be, and say its weapon, where it
 looks and where it comes out. Each round draws some of those places and ends when you clear them, die or run out of time. In a defense
 drill the bots come to you instead: you draw the path of each one, and they keep coming, a few at once and always at the same pace,
 until you leave.

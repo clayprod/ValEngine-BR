@@ -1,5 +1,6 @@
 #include "engine/assets/data_names.h"
 #include "game/bots/bots.h"
+#include "game/modes/ranks.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -39,6 +40,148 @@ int main() {
     const Bone o{{}, {}, {1, 1, 1}};
     for (auto& body : e.base) body = {o};
     e.add("Idle_LB", {0, 1, {0}, {{{o}}, {{o}}}});
+    // Repeat the same unobstructed, pre-aimed 15 m Vandal duel at the top rank.
+    {
+        Bots duel;
+        duel.init(e, {});
+        duel.fixedSpots = {{0, 0, 0}};
+        duel.rules.living = 1;
+        duel.rules.lifelike = true;
+        duel.rules.reaction = .66f;
+        duel.rules.head = .25f;
+        applyRank(duel.rules, int(kRanks.size()) - 1);
+        Player opponent;
+        const MovementSettings movement;
+        const auto step = [&](Vec3 feet) {
+            opponent.pos = feet;
+            duel.shots.clear();
+            duel.step(m, opponent, movement);
+            return !duel.shots.empty();
+        };
+        const Vec3 seen{1500,0,0}, hidden{0,1150,0};
+        constexpr int rounds = 96;
+        // Same range, different first contacts. Count misses as well as time to shoot:
+        // a hold should be a better shot than a strafe or a big turn after taking fire.
+        enum Situation { Held, Crossing, Turn, Switched };
+        struct Sample {
+            int fired = 0, hits = 0, heads = 0, second = 0, rushed = 0, misaligned = 0;
+            float seconds = 0;
+        };
+        auto measure = [&](Situation kind, BotGun gun = BotGun::Vandal) {
+            Sample r;
+            duel.fixedYaw = kind == Turn ? 2.617994f : 0;  // 150 degrees
+            duel.rules.guns = {gun};
+            for (int seed = 1; seed <= rounds; ++seed) {
+                duel.reset(seed);
+                opponent.vel = {};
+                if (kind == Turn) {
+                    for (int t = 0; t < 20; ++t) if (step(seen)) ++r.rushed;
+                    duel.list.front().tCalled = 1;  // was hit from outside the field of view
+                } else if (kind == Switched) {
+                    // A previous burst must not give an instant, accurate shot after a 90 degree turn.
+                    for (int t = 0; t < 100; ++t) if (step(seen)) break;
+                }
+                int fired = 0;
+                for (int tick = 1; tick <= 150; ++tick) {
+                    const float t = tick * kStep;
+                    Vec3 feet = kind == Switched ? Vec3{0,-1500,0} : seen;
+                    if (kind == Crossing) {
+                        opponent.vel = {0,-480,0};
+                        feet = feet + opponent.vel * t;
+                    }
+                    if (!step(feet)) continue;
+                    const BotShot& shot = duel.shots.front();
+                    if (fired++ == 0) {
+                        ++r.fired;
+                        r.seconds += t;
+                        r.hits += shot.damage > 0;
+                        r.heads += shot.damage > 0 && shot.region == Head;
+                        r.rushed += t < (kind == Turn ? .4f : kind == Switched ? .30f : .155f);
+                        r.misaligned += std::fabs(std::remainder(duel.list.front().yaw - std::atan2(feet.y,feet.x), 6.2831853f)) > .06f;
+                        if (isSniper(gun)) break;
+                    } else {
+                        r.second += shot.damage > 0;
+                        break;
+                    }
+                }
+            }
+            r.seconds /= rounds;
+            duel.fixedYaw = 0;
+            duel.rules.guns = {BotGun::Vandal};
+            opponent.vel = {};
+            std::printf("Duel %d %s: %.3f s; %d/%d hits, %d heads, %d follow-ups, %d early, %d off-angle\n",
+                int(kind),gunName(gun),r.seconds,r.hits,r.fired,r.heads,r.second,r.rushed,r.misaligned);
+            verifies("engages after sighting", float(r.fired), rounds, rounds);
+            verifies("no instant turns or snap shots", float(r.rushed + r.misaligned), 0, 0);
+            return r;
+        };
+        const auto hold = measure(Held), crossing = measure(Crossing), turn = measure(Turn);
+        verifies("held angle reaction", hold.seconds, .18f, .23f);
+        verifies("held angle first hit", float(hold.hits) / rounds, .73f, .92f);
+        verifies("held angle first headshot", float(hold.heads) / rounds, .43f, .63f);
+        verifies("follow-up after a hold can still miss", float(hold.second) / rounds, .75f, .97f);
+        verifies("harder to hit a crossing target", float(crossing.hits) / rounds, .15f, float(hold.hits - 8) / rounds);
+        verifies("learns the strafe over a burst", float(crossing.second - crossing.hits) / rounds, .05f, .60f);
+        verifies("surprise turn first headshot", float(turn.heads) / rounds, .18f, .41f);
+        verifies("corrects a turn on the second bullet", float(turn.second - turn.hits) / rounds, .05f, 1);
+        verifies("second bullet after a turn can miss", float(turn.second) / rounds, .60f, .95f);
+        verifies("turn and settle", turn.seconds, .42f, .83f);
+        verifies("new direction mid-burst", measure(Switched).seconds, .32f, .70f);
+        verifies("sniper also needs to settle", measure(Turn, BotGun::Marshal).seconds, .42f, .85f);
+
+        // A quick return to the same angle is dangerous. A solid wall still protects the player,
+        // and a long absence makes the bot wait for fresh visual contact again.
+        auto repeek = [&](int delay) {
+            duel.reset(7);
+            for (int i = 0; i < 128; ++i) if (step(seen)) break;
+            int unseen = 0;
+            for (int i = 0; i < delay; ++i) unseen += step(hidden);
+            verifies("does not fire into solid cover", float(unseen), 0, 0);
+            for (int i = 1; i < 128; ++i) if (step(seen)) return i * kStep;
+            return 1.f;
+        };
+        const float quick = repeek(45), fresh = repeek(320);
+        verifies("quick repeat peek has a reaction floor", quick, .14f, .23f);
+        verifies("after losing the angle", fresh, quick + .015f, .30f);
+        // Awareness of a previous peek is not a sighting on the opposite flank.
+        duel.reset(9);
+        for (int tick = 0; tick < 96; ++tick) if (step(seen)) break;
+        for (int tick = 0; tick < 60; ++tick) step(hidden);
+        int behind = 0;
+        for (int tick = 0; tick < 128; ++tick) behind += step({-1500,0,0});
+        verifies("silent flank after cover stays unnoticed", float(behind), 0, 0);
+        duel.list.front().tCalled = 1;
+        int response = 0;
+        for (int tick = 1; tick <= 128; ++tick) if (step({-1500,0,0})) { response = tick; break; }
+        verifies("can turn to a hit after losing sight", response * kStep, .43f, .94f);
+        duel.rules.shootBack = false;
+        int disabled = 0;
+        for (int i = 0; i < 128; ++i) disabled += step(seen);
+        verifies("shoot back off still wins", float(disabled), 0, 0);
+
+        duel.fixedSpots = {{-1450,-150,0}};
+        duel.rules.shootBack = true;
+        int hits = 0;
+        int pairs = 0, resets = 0;
+        for (int seed = 1; seed <= rounds; ++seed) {
+            duel.reset(seed);
+            int n = 0, previous = 0;
+            for (int tick = 1; tick <= 96; ++tick) {
+                if (!step({1450,-150,0})) continue;
+                ++n;
+                if (n == 1) hits += duel.shots.front().damage > 0 && tick * kStep <= .34f;
+                if (n == 2) pairs += (tick - previous) * kStep <= .12f;
+                if (n == 3) {
+                    resets += (tick - previous) * kStep >= .20f;
+                    break;
+                }
+                previous = tick;
+            }
+        }
+        verifies("long opening leaves room to miss", float(hits) / rounds, .53f, .85f);
+        verifies("long-range two-shot burst", float(pairs), rounds, rounds);
+        verifies("resets accuracy after the pair", float(resets), rounds, rounds);
+    }
     Bots b;
     b.init(e, ps);
     b.rules.living = 1;
