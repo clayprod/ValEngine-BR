@@ -154,6 +154,7 @@ void App::simulate() {
     }
     feelExplosion();
     leaveFallZones();
+    if (alive && !rope.holds() && teleport(level.teleporters, player)) previousPlayer = player;
     stepParts();
     lookAhead(c, mov);
     if (steps) measures.stepMs = (now() - before) * 1000 / steps;

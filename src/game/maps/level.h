@@ -7,6 +7,7 @@
 #include "engine/render/renderer.h"
 #include "game/drills/drill.h"
 #include "game/player/movement.h"
+#include "game/maps/teleporters.h"
 #include "game/player/ropes.h"
 #include <optional>
 #include <string>
@@ -35,6 +36,7 @@ struct Level {
     bool hasMap = false;  // true: drawn from map; false: drawn from blocks
     MapCpu map;
     std::vector<Rope> ropes;
+    std::vector<Teleporter> teleporters;
     World puddles;  // what is wet on the ground
     AirLight air;  // what lights weapons and people
     std::vector<Block> blocks;

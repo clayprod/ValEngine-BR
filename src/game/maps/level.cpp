@@ -143,6 +143,7 @@ bool loadLevelFile(Level& level, std::string& error) {
     if (level.hasMap && !level.isBackdrop) {
         level.puddles = findPuddles(level.map);
         level.ropes = ropesOf(level.map);
+        level.teleporters = teleportersOf(std::filesystem::path(level.file).stem().string());
     }
     return level.hasMap;
 }
