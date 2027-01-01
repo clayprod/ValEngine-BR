@@ -33,6 +33,14 @@ int main() {
     for (const char* k : {"", "abc", "1;P", "0;P;c", "0;P;c;99", "0;P;0l;-3", "0;P;0a;x", "0;P;P", "0;P;u;12", "0;P;0t;nan"})
         verifies(k, !parseCode(k, c, e) && !e.empty() && writeCode(c) == before);
 
+    {
+        Crosshair q;
+        verifies("loose: section of a newer game", parseCode("0;P;c;5;0l;4;F;o;1;S;c;1", q, e, true) && q.primary.color == 5 && q.primary.inside.length == 4 && q.scope.color == 1);
+        verifies("loose: text around it", parseCode("code: \"0;P;c;5\"", q, e, true) && q.primary.color == 5);
+        verifies("loose: not a code", !parseCode("hello", q, e, true));
+        const std::string exported = "0;P;c;8;u;000000FF;h;0;d;1;b;1;f;0;s;0;0t;3;0l;5;0v;4;0g;1;0o;0;0a;1;0f;0;1t;0;1l;0;1o;0;1a;0;1m;0;1f;0";
+        verifies("a code as the game exports it", parseCode(exported, q, e) && writeCode(q) == exported && q.primary.finalColor() == 0 && q.primary.point && q.primary.inside.thickness == 3 && q.primary.inside.vertical == 4);
+    }
     CrosshairLayer m;
     m.outside.shows = false;
     m.inside.thickness = 2;
