@@ -47,6 +47,10 @@ function Initialize-Parser {
     $env:PATH = (Split-Path (Find-Tool cmake)) + ';' + $env:PATH
 }
 
+# Nearly all the files are in a few projects, and MSBuild compiles the ones of a project one by one. With this it compiles several, and
+# the limit is of the whole build, not of each project.
+$several = '/p:UseMultiToolTask=true', '/p:EnforceProcessCountAcrossBuilds=true'
+
 function Assert-Done([string]$what) { if ($LASTEXITCODE) { throw "$what failed" } }
 
 # Everything a player needs, without anything installed besides VALORANT, and nothing of this computer in it.
@@ -55,7 +59,7 @@ function New-Package {
     $cmake = Find-Tool cmake; $out = "$root\build\package"; $folder = "$out\ValEngine"
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
     & $cmake -S $root -B "$out\cmake" -A x64 '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded' | Out-Host; Assert-Done 'cmake'
-    & $cmake --build "$out\cmake" --config Release --target ValEngine launcher --parallel -- /v:m /nologo /nr:false | Out-Host; Assert-Done 'The build'
+    & $cmake --build "$out\cmake" --config Release --target ValEngine launcher --parallel -- /v:m /nologo /nr:false $several | Out-Host; Assert-Done 'The build'
     dotnet publish "$root\tools\extractor" -c Release -r win-x64 --self-contained -o "$folder\play\extractor" `
         -p:DebugType=none -p:DebugSymbols=false "-p:PathMap=$root=/ValEngine" --artifacts-path "$out\dotnet" -v:m -nologo | Out-Host
     Assert-Done 'The extractor'
@@ -251,7 +255,9 @@ switch ($Command) {
     'build' {
         $cmake = Find-Tool cmake
         if (!(Test-Path "$build\CMakeCache.txt")) { & $cmake -S $root -B $build -A x64 }
-        & $cmake --build $build --config Release --parallel ([Math]::Max(1, [Environment]::ProcessorCount - 2)) -- /v:m /nologo /nr:false
+        # two processors stay for whoever is using the computer; on GitHub there is nobody
+        $cores = if ($env:CI) { [Environment]::ProcessorCount } else { [Math]::Max(1, [Environment]::ProcessorCount - 2) }
+        & $cmake --build $build --config Release --parallel $cores -- /v:m /nologo /nr:false $several "/p:MultiProcMaxCount=$cores"
         $failed = $LASTEXITCODE
         if (!$failed) {
             Copy-Item "$root\VERSION" "$build\Release\version.txt" -Force
