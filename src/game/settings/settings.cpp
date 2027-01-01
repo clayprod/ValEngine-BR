@@ -39,6 +39,8 @@ template <class F> static void fields(Settings& a, F f) {
     f("music_video", a.musicVideo, 0.f, 1.f);
     f("editor_video", a.editorVideo, 0.f, 1.f);
     f("editor_snap", a.editorSnap, 0.f, 1.f);
+    f("music_recoil", a.musicRecoil, 0.f, 1.f);
+    f("music_fail", a.musicFail, 0.f, 1.f);
     f("music_banner", a.musicBanner, 0.f, 1.f);
     f("blood", a.blood, 0.f, 1.f);
     f("tracers", a.tracers, 0.f, 1.f);

@@ -1,14 +1,17 @@
-"""Turns osu! beatmaps into songs of the rhythm mode: each one becomes a folder with its .mp4 and two beatmaps, easy and hard.
+"""Turns osu! beatmaps into songs of the rhythm mode: each one becomes a folder with its .mp4 and three beatmaps, normal, hard and insane.
 
     python tools/osu_to_beatmap.py <beatmaps folder of ValEngine> <.osz, .zip, .7z or a folder of them> ...
 
-Circles become taps; sliders and spinners, holds when they are long enough to shoot at. Notes too close for a gun are left out, the
-ones off the beat first. Only maps of the osu! mode (not taiko, catch or mania). Needs Python 3.9 and ffmpeg in the PATH.
+Circles become taps; long sliders and spinners, holds; each end of a short slider, a tap. Only what falls on the beat stays, in the finest
+division of it that a gun can follow, so that the pulse never fails. An .mp4 that is already there is not made again. Only maps of the osu! mode (not taiko, catch or mania). Needs Python 3.9 and ffmpeg in the PATH.
 The songs belong to their artists: keep what you convert to yourself."""
 import sys, re, io, zipfile, subprocess, tempfile, bisect
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-LEVELS = (("easy", .60, 1100, .095), ("hard", .33, 800, .08))  # least time between orbs (s), approach (ms), size
+LEVELS = (  # gap: least time between orbs (s); pace: orbs per second; jump: farthest one = a + b * time, in heights of the screen
+    dict(name="normal", gap=.30, pace=2.2, approach=900, size=.090, perfect=80, late=220, jump=(.15, 1.0)),
+    dict(name="hard", gap=.155, pace=3.4, approach=720, size=.080, perfect=65, late=180, jump=(.18, 1.1)),
+    dict(name="insane", gap=.115, pace=5.0, approach=580, size=.070, perfect=55, late=150, jump=(.22, 1.5)))
 def parse(t):
     s = {}; k = None
     for l in t.replace("\r", "").split("\n"):
@@ -28,20 +31,35 @@ def notes(s, dif):
         c = l.split(","); x, y, t, k = float(c[0]), float(c[1]), float(c[2]), int(c[3]); d = 0
         if k & 2: d = float(c[7]) * int(c[6]) / (sm * 100 * em(sv, t)) * em(red, t)
         elif k & 8: d = float(c[5]) - t; x, y = 256, 192
-        r.append((t / 1000, x, y, d / 1000))
-    return red, r
-def thin(r, gap, red):  # of two notes too close, the one on the beat stays
-    def strength(t):
-        t0, b = max((q for q in red if q[0] <= t * 1000 + 1), default=red[0]); f = ((t * 1000 - t0) / b) % 1; f = min(f, 1 - f); return 2 if f < .06 else 1 if abs(f - .5) < .06 else 0
+        r.append((t / 1000, x, y, d / 1000 if d >= 450 else 0))
+        if k & 2 and 0 < d < 450:  # a short slider: each of its ends is on a beat
+            p = [tuple(map(float, q.split(":"))) for q in c[5].split("|")[1:]]; v = int(c[6]); ex, ey = p[-1]; D = ((ex - x) ** 2 + (ey - y) ** 2) ** .5 or 1; u = min(1, float(c[7]) / D); ex, ey = x + (ex - x) * u, y + (ey - y) * u
+            for j in range(1, v + 1): r.append(((t + d * j / v) / 1000, *((ex, ey) if j % 2 else (x, y)), 0))
+    r.sort(key=lambda n: n[0]); return red, r
+STRAIGHT, TRIPLET = (1 / 4, 1 / 2, 1, 2, 4), (1 / 3, 2 / 3, 1, 2, 4)
+def on_beat(r, red, gap, family):  # the notes in the finest division of the beat that is not faster than the gap
     o = []
     for n in r:
-        if o and n[0] - o[-1][0] < gap * .97:
-            if strength(n[0]) > strength(o[-1][0]) and (len(o) < 2 or n[0] - o[-2][0] >= gap * .97): o[-1] = n
-        else: o.append(n)
+        t0, b = max((q for q in red if q[0] <= n[0] * 1000 + 2), default=red[0]); k = (n[0] * 1000 - t0) / b
+        step = next((p for p in family if p * b >= gap * 1000 - 4), 4)
+        if abs(k / step - round(k / step)) * step * b > 14: continue
+        if o and n[0] - o[-1][0] < gap * .96: continue
+        o.append(n)
+    return o
+def place(o, level):  # in the video; a jump too long for its time gets shorter, and notes almost together make a chain
     f = []
     for i, (t, x, y, d) in enumerate(o):
-        room = (o[i + 1][0] - t - .3) if i + 1 < len(o) else d; d = min(d, room, 2.4); f.append((t, x, y, d if d >= .4 else 0))
+        x, y = .1 + x / 512 * .8, .12 + y / 384 * .76
+        if f:
+            a = f[-1]; g = t - a[0] - a[3]; dx, dy = (x - a[1]) * 16 / 9, y - a[2]; D = (dx * dx + dy * dy) ** .5; most = level["jump"][0] + level["jump"][1] * g
+            if g < .15: most = min(most, .11)
+            if D > most: x, y = a[1] + (x - a[1]) * most / D, a[2] + (y - a[2]) * most / D
+        room = (o[i + 1][0] - t - .22) if i + 1 < len(o) else d; d = min(d, room, 2.4)
+        f.append((t, min(.92, max(.08, x)), min(.9, max(.1, y)), d if d >= .45 else 0))
     return f
+def pace(o): return len(o) / max(1, o[-1][0] - o[0][0]) if o else 0
+def pick(maps, level):  # the difficulty of osu! that, on the beat, gets closest to the pace of the level
+    return min(((M, on_beat(M[4], M[3], level["gap"], f)) for M in maps for f in (STRAIGHT, TRIPLET)), key=lambda q: abs(pace(q[1]) - level["pace"]))
 def convert(name, z):
     maps = []
     for n in z.namelist():
@@ -57,20 +75,21 @@ def convert(name, z):
     if not au: return f"no audio: {name}"
     bg = next((entry(c[2]) for c in ev if c[0] == "0" and len(c) > 2 and entry(c[2])), None); vd = next(((entry(c[2]), float(c[1])) for c in ev if c[0] in ("1", "Video") and len(c) > 2 and entry(c[2])), None)
     D = OUT / folder; D.mkdir(parents=True, exist_ok=True); mp4 = D / f"{folder}.mp4"
-    with tempfile.TemporaryDirectory() as T:
-        def unpack(n, b): p = Path(T) / (b + Path(n).suffix.lower()); p.write_bytes(z.read(n)); return str(p)
-        a = unpack(au, "audio"); q = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,eq=brightness=-0.18:saturation=0.8,fps=30,format=yuv420p"
-        sources = ([["-itsoffset", str(vd[1] / 1000), "-i", unpack(vd[0], "video")]] if vd else []) + ([["-loop", "1", "-framerate", "30", "-i", unpack(bg, "picture")]] if bg else []) + [["-f", "lavfi", "-i", "color=0x101418:s=1280x720:r=30"]]
-        for f in sources:  # the video of the map, or its picture, or a plain color
-            x = subprocess.run(["ffmpeg", "-v", "error", "-y", *f, "-i", a, "-map", "0:v:0", "-map", "1:a:0", "-vf", q, "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-g", "60", "-threads", "3", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(mp4)], capture_output=True, text=True)
-            if x.returncode == 0: break
-        else: return f"ffmpeg failed: {name}: {x.stderr[-200:]}"
+    if not mp4.exists():
+        with tempfile.TemporaryDirectory() as T:
+            def unpack(n, b): p = Path(T) / (b + Path(n).suffix.lower()); p.write_bytes(z.read(n)); return str(p)
+            a = unpack(au, "audio"); q = "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,eq=brightness=-0.18:saturation=0.8,fps=30,format=yuv420p"
+            sources = ([["-itsoffset", str(vd[1] / 1000), "-i", unpack(vd[0], "video")]] if vd else []) + ([["-loop", "1", "-framerate", "30", "-i", unpack(bg, "picture")]] if bg else []) + [["-f", "lavfi", "-i", "color=0x101418:s=1280x720:r=30"]]
+            for f in sources:  # the video of the map, or its picture, or a plain color
+                x = subprocess.run(["ffmpeg", "-v", "error", "-y", *f, "-i", a, "-map", "0:v:0", "-map", "1:a:0", "-vf", q, "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-g", "60", "-threads", "3", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(mp4)], capture_output=True, text=True)
+                if x.returncode == 0: break
+            else: return f"ffmpeg failed: {name}: {x.stderr[-200:]}"
     said = []
-    for level, gap, ap, size in LEVELS:
-        pace = lambda M: len(M[4]) / max(1, M[4][-1][0] - M[4][0][0]); _, _, _, red, r = min(maps, key=lambda M: abs(pace(M) - .8 / gap)); o = thin(r, gap, red)
-        L = ["VALBEAT1", f"title {title} ({level})", f"video {mp4.name}", f"approach {ap}", f"size {size}", "perfect 80", "late 250", f"bpm {min(400, max(20, 60000 / red[0][1])):.3f}", f"first_beat {max(0, red[0][0] / 1000):.3f}", "division 2"]
-        for t, x, y, d in o: P = f"{t:.3f} {min(.92, max(.08, .1 + x / 512 * .8)):.4f} {min(.9, max(.1, .12 + y / 384 * .76)):.4f}"; L.append(f"hold {P} {d * 1000:.0f}" if d else f"tap {P}")
-        (D / f"{folder} ({level}).beatmap").write_text("\n".join(L) + "\n", encoding="utf-8", newline="\n"); said.append(f"{level} {len(o)} orbs, {pace((0, 0, 0, 0, o)):.1f}/s")
+    for v in LEVELS:
+        (_, _, _, red, _), g = pick(maps, v); o = place(g, v); level = v["name"]
+        L = ["VALBEAT1", f"title {title} ({level})", f"video {mp4.name}", f"approach {v['approach']}", f"size {v['size']}", f"perfect {v['perfect']}", f"late {v['late']}", f"bpm {min(400, max(20, 60000 / red[0][1])):.3f}", f"first_beat {max(0, red[0][0] / 1000):.3f}", "division 4"]
+        for t, x, y, d in o: P = f"{t:.3f} {x:.4f} {y:.4f}"; L.append(f"hold {P} {d * 1000:.0f}" if d else f"tap {P}")
+        (D / f"{folder} ({level}).beatmap").write_text("\n".join(L) + "\n", encoding="utf-8", newline="\n"); said.append(f"{level} {len(o)} orbs, {pace(o):.1f}/s")
     return f"ok: {title} | " + " | ".join(said)
 def find(p):
     p = Path(p)

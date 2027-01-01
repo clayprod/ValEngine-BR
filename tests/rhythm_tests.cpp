@@ -126,8 +126,8 @@ int main() {
     verifies("not there yet", g.shoot(1, .25f, .5f, .1) == Judgement::None);
     verifies("shot outside does nothing", g.shoot(2, .5f, .5f, .1) == Judgement::None && g.combo == 0);
     verifies("perfect", g.shoot(2.07, .25f, .5f, .1) == Judgement::Perfect && g.score == 300);
-    verifies("ok when early", g.shoot(2.5, .75f, .5f, .1) == Judgement::Ok && g.score == 400 && g.combo == 2);
-    verifies("the orb is gone", g.shoot(2.6, .75f, .5f, .1) == Judgement::None);
+    verifies("ok when a little early", g.shoot(2.85, .75f, .5f, .1) == Judgement::Ok && g.score == 400 && g.combo == 2);
+    verifies("the orb is gone", g.shoot(2.9, .75f, .5f, .1) == Judgement::None);
     verifies("hold starts", g.shoot(5, .5f, .5f, .1) == Judgement::Perfect && g.states()[2].holding());
     for (double t = 5.1; t < 5.95; t += .1) g.shoot(t, .5f, .5f, .1);
     g.update(5.9);
@@ -152,6 +152,24 @@ int main() {
     for (double t = 5.25; t < 6; t += .25) g.shoot(t, .5f, .5f, .25);
     g.update(6.1);
     verifies("slow weapon can hold", g.states()[2].points == 600);
+
+    // as in osu!: too early breaks the orb, far from the timing is worth less, and the combo is worth points
+    g.start(m);
+    verifies("too early is a miss", g.shoot(1.6, .25f, .5f, .1) == Judgement::Miss && g.states()[0].result == Judgement::Miss && g.score == 0 && g.health < 1);
+    verifies("far from the timing is worth 50", g.shoot(3.2, .75f, .5f, .1) == Judgement::Meh && g.score == 50 && g.combo == 1);
+    verifies("the grade falls", g.grade() == "D");
+    const float health = g.health;
+    verifies("there is an orb to shoot only from its approach on", !g.showsOrb(3.9) && g.showsOrb(4.2));
+    g.stray(4.2);
+    verifies("a shot on nothing takes health and keeps the combo", g.health < health && g.combo == 1 && g.strays == 1);
+    Beatmap row;
+    for (int k = 0; k < 60; k++) row.add({OrbType::Tap, 1 + k * .5, .5f, .5f});
+    g.start(row);
+    for (int k = 0; k < 60; k++) g.shoot(1 + k * .5, .5f, .5f, .1);
+    verifies("the combo multiplies", g.score > 60 * 300 * 3 / 2 && g.accuracy() == 1 && g.grade() == "SS" && g.health == 1);
+    g.start(row);
+    g.update(60);
+    verifies("who does not shoot runs out of health", g.health == 0 && g.accuracy() == 0);
 
     SongClock c;
     c.restart(0);

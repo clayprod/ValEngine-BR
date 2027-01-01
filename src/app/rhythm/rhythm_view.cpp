@@ -17,15 +17,36 @@ namespace {
     }
 }
 
+// Small marks between one orb and the next, when it comes soon: the eyes get there before the aim.
+void drawWay(ImDrawList* dl, const VideoArea& area, const Beatmap& map, const std::vector<OrbState>& states, double time) {
+    constexpr double kSoon = .9;
+    const float height = area.size.y, gap = height * .028f, r = map.size * height * 1.15f;
+    for (size_t i = 0; i + 1 < map.orbs.size() && i + 1 < states.size(); i++) {
+        const Orb &a = map.orbs[i], &b = map.orbs[i + 1];
+        const double appears = b.time - map.approach / 1000;
+        if (appears > time) break;
+        if (states[i].skipped || states[i + 1].result != Judgement::None || b.time - a.end() > kSoon || time > b.time) continue;
+        const ImVec2 from = area.at(a.x, a.y), to = area.at(b.x, b.y);
+        const float dx = to.x - from.x, dy = to.y - from.y, apart = std::hypot(dx, dy);
+        const float alpha = .55f * float(std::clamp((time - appears) / .12, 0., 1.) * std::clamp((b.time - time) / .1, 0., 1.));
+        for (float at = r; at < apart - r; at += gap) dl->AddCircleFilled({from.x + dx * at / apart, from.y + dy * at / apart}, height * .0042f, white(alpha));
+    }
+}
+
 void drawPoints(ImDrawList* dl, const VideoArea& area, const Orb& o, const OrbState& s, double time) {
     const float f = float((time - s.doneAt) / kPointsLast), height = area.size.y;
-    if (s.result == Judgement::None || s.result == Judgement::Miss || f < 0 || f > 1) return;
+    if (s.result == Judgement::None || s.skipped || f < 0 || f > 1) return;
     char b[16];
-    std::snprintf(b, sizeof b, "%d", s.points);
+    const bool missed = s.result == Judgement::Miss;
+    std::snprintf(b, sizeof b, missed ? "MISS" : "%d", s.points);
     const int alpha = int(255 * std::min(1.f, (1 - f) * 2.5f));
-    const ImU32 color = s.result == Judgement::Perfect ? (hud::kGold & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, alpha) : IM_COL32(255, 255, 255, alpha);
+    const ImU32 color = s.result == Judgement::Perfect ? (hud::kGold & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, alpha)
+        : missed ? IM_COL32(255, 74, 82, alpha) : s.result == Judgement::Ok ? IM_COL32(110, 200, 255, alpha) : IM_COL32(255, 255, 255, alpha);
     const ImVec2 c = area.at(o.x, o.y);
     hud::draw(hud::Font::Number, {c.x, c.y - height * .025f * f}, height * .07f, color, b, dl);
+    // what went wrong with the time
+    if (s.result != Judgement::Perfect && s.error != 0)
+        hud::draw(hud::Font::Text, {c.x, c.y + height * (.045f - .025f * f)}, height * .03f, IM_COL32(255, 255, 255, alpha), s.error < 0 ? "EARLY" : "LATE", dl);
 }
 
 ImVec2 videoCut(const VideoPlayer& video) {

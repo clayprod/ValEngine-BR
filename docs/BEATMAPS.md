@@ -23,7 +23,8 @@ hold 6.5 0.50 0.50 1000
 ```
 
 - `video`: a file beside the beatmap or a full path.
-- `approach`, `perfect`, `late`: milliseconds to prepare, around the timing for a perfect, and after the timing before a miss.
+- `approach`, `perfect`, `late`: milliseconds to prepare, around the timing for a perfect, and after the timing before a miss. As in osu!, a hit is worth
+  300 within `perfect`, 100 up to halfway to `late`, and 50 up to `late`; a shot at an orb earlier than that breaks it and is a miss.
 - `size`: radius of the orbs, compared to the height of the video.
 - `bpm`, `first_beat`, `division`: beat grid of the editor.
 - `start`, `end`: the part of the video that is played, in seconds. Without them, all of it. Orbs outside are kept but not played.
@@ -36,5 +37,5 @@ Only the first line, `video` and the orbs are needed.
 
 ## From osu!
 
-`python tools/osu_to_beatmap.py <beatmaps folder> <.osz files or a folder>` turns osu! beatmaps into songs, an easy and a hard version of
-each. It needs Python and ffmpeg.
+`python tools/osu_to_beatmap.py <beatmaps folder> <.osz files or a folder>` turns osu! beatmaps into songs, a normal, a hard and an insane
+version of each. It needs Python and ffmpeg.

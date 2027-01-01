@@ -223,7 +223,7 @@ void App::placeCamera() {
         return;
     }
     drawAlpha = float(stepTime / kStep);
-    const Deviation recoil = weapon.ready() ? weapon.camera() : Deviation{};
+    const Deviation recoil = weapon.ready() && !(rhythm && settings.musicRecoil <= 0) ? weapon.camera() : Deviation{};
     camera.eye = shown.pos + Vec3{0, 0, shown.eye + shown.smooth};
     camera.yaw = yaw + recoil.lateral * .0174532925f;
     camera.tilt = std::min(pitch + recoil.vertical * .0174532925f, 1.553f);

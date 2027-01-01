@@ -22,7 +22,7 @@ struct Beatmap {
     float approach = 900;  // ms from the orb appearing to its timing
     float size = .085f;  // radius of the orbs, as a fraction of the video height
     float perfect = 80;  // ms before and after the timing
-    float late = 250;  // ms the orb still waits after the timing
+    float late = 250;  // ms the orb still waits after the timing; a shot earlier than this before it breaks it
     float bpm = 120, firstBeat = 0;  // beat grid of the editor; firstBeat in seconds
     int division = 2;  // parts of a beat the editor snaps to
     double start = 0, end = 0;  // the part of the video that is played, in seconds; end 0: until the video ends

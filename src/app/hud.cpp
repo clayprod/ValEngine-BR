@@ -236,7 +236,7 @@ void App::hudBoard() {
         std::snprintf(accuracy, sizeof accuracy, "%.1f%%", r.accuracy * 100);
         if (!r.title.empty()) board.place = r.title;
         board.columns = {{"SCORE", 0, {text(r.score)}}, {"ACCURACY", 0, {accuracy}}, {"COMBO", 0, {text(r.combo)}},
-            {"BEST", 0, {text(r.bestCombo)}}, {"PERFECT", 0, {text(r.perfects)}}, {"OK", 0, {text(r.oks)}}, {"MISS", 0, {text(r.misses)}}};
+            {"BEST", 0, {text(r.bestCombo)}}, {"PERFECT", 0, {text(r.perfects)}}, {"OK", 0, {text(r.oks)}}, {"BAD", 0, {text(r.mehs)}}, {"MISS", 0, {text(r.misses)}}};
     } else if (drill) {
         board.place = drillTitle;
         board.columns = {{"KILLS", 0, {text(s.kills)}}, {"DEATHS", 0, {text(deaths)}}, {"ACCURACY", 0, {percent(s.hits, s.shots)}},

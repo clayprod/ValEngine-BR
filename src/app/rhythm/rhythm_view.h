@@ -15,4 +15,5 @@ void drawVideo(ImDrawList* dl, const VideoArea& area, const VideoPlayer& video);
 ImVec2 videoCut(const VideoPlayer& video);  // what it loses at each side, from 0 to 1
 void drawOrbs(ImDrawList* dl, const VideoArea& area, const Beatmap& map, double time);  // as the editor shows them
 bool isVisible(const Beatmap& map, const Orb& orb, double time);  // the same
+void drawWay(ImDrawList* dl, const VideoArea& area, const Beatmap& map, const std::vector<OrbState>& states, double time);  // from each orb to the next one
 void drawPoints(ImDrawList* dl, const VideoArea& area, const Orb& orb, const OrbState& state, double time);  // won by the orb, for a moment

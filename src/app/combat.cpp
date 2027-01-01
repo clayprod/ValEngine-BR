@@ -132,6 +132,8 @@ void App::connectCombat() {
 
 // The bullets that reach the area of the orbs leave no mark behind it: the canvas shows where they passed.
 void App::rhythmShot(std::vector<Bullet>& bullets) {
+    if (settings.musicRecoil <= 0 && bullets.size() == 1)
+        bullets[0].dir = {std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)};
     hitSound(rhythm->shoot(bullets, 1. / std::max(weapon.num().shot.fireRate, .1f)));
 }
 
@@ -153,6 +155,9 @@ void App::rhythmKills() {
     const RhythmStage::News news = rhythm->takeNews();
     if (news.started) weapon.clearKills();
     for (int k = 0; k < news.perfects; k++) celebrateKill(weapon);
+    const float volume = test.on ? test.volume : settings.hitVolume;
+    if (news.misses) hitSounds.miss(sound, volume, news.brokeCombo);
+    else if (news.strays) hitSounds.stray(sound, volume);
 }
 
 void App::feedKill(const Hit& hit, const std::string& weaponName, bool wall) {

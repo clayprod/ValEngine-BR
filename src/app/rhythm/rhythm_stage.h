@@ -24,7 +24,8 @@ public:
     // What happened since the last call, for the skins: each perfect counts as a kill, and a song as a match.
     struct News {
         bool started = false;
-        int perfects = 0;
+        int perfects = 0, misses = 0, strays = 0;
+        bool brokeCombo = false;  // one worth noticing
     };
     News takeNews();
     Judgement shoot(std::vector<Bullet>& bullets, double interval);  // marks the ones that reach the area of the orbs
@@ -46,7 +47,7 @@ public:
         std::string title;
         double left = 0;
         float accuracy = 1;
-        int score = 0, combo = 0, bestCombo = 0, perfects = 0, oks = 0, misses = 0;
+        int score = 0, combo = 0, bestCombo = 0, perfects = 0, oks = 0, mehs = 0, misses = 0;
     };
     Standing standing() const;
     bool ended() const { return phase_ == Phase::Ended; }  // the song got to its end
@@ -63,6 +64,13 @@ public:
 private:
     enum class Phase { Empty, Loading, Countdown, Playing, Closing, Ended };  // Closing: the video stopped at the cut
 
+    // The best game of a song, in a file beside it. It is of those orbs: other ones start again.
+    struct Best {
+        int score = 0, combo = 0;
+        float accuracy = 0;
+        std::string grade;
+    };
+
     struct Song {
         std::filesystem::path file;
         std::filesystem::file_time_type changed;
@@ -70,7 +78,12 @@ private:
         size_t orbs = 0;
         std::filesystem::path video;
         bool hasVideo = false;
+        Best best;
     };
+
+    static Best bestOf(const std::filesystem::path& file, const Beatmap& played);
+    void keepBest();
+    void finishSong();
 
     void listSongs();  // the folder and its subfolders; only files that changed are read again
     void copySong(const std::filesystem::path& file);
@@ -84,6 +97,7 @@ private:
     Vec3 placeOf(const Orb& orb) const;
     void renderCanvas(Renderer& renderer);
     void drawScore(ImVec2 center, float size) const;
+    void drawMatch(float dpi) const;  // points, health and how far from the timing the last shots were
     void drawResults(float dpi) const;
     void hear(const std::filesystem::path& video);
     void followMusic(float dt);
@@ -120,7 +134,10 @@ private:
     bool counting_ = false;
     double offset_ = 0, closing_ = 0;  // seconds until the song is over
     bool started_ = false;  // not told yet by takeNews
-    int told_ = 0;  // perfects already told
+    int told_ = 0, toldMisses_ = 0, toldStrays_ = 0;  // perfects, misses and strays already told
+    int comboBefore_ = 0;
+    bool failed_ = false, isRecord_ = false;
+    Best best_;
     int shownCombo_ = 0;
     double comboAt_ = 0;  // when it last changed
 

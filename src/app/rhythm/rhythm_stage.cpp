@@ -6,6 +6,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
 #include <tuple>
 #include <utility>
 #include <shellapi.h>
@@ -19,6 +22,30 @@ namespace {
     constexpr wchar_t kExtension[] = L".beatmap";
     // Music videos are usually recorded as loud as possible: at full volume they would cover the weapon and distort with it.
     constexpr float kMusicGain = .5f;
+
+    constexpr wchar_t kBestExtension[] = L".best";
+    constexpr int kNoticedCombo = 10;
+
+    std::filesystem::path bestFile(std::filesystem::path song) { return song.replace_extension(kBestExtension); }
+
+    // Changes when an orb or the judging does.
+    unsigned long long markOf(const Beatmap& m) {
+        unsigned long long h = 1469598103934665603ull;
+        const auto add = [&](double v) { h = (h ^ static_cast<unsigned long long>(std::llround(v * 1000))) * 1099511628211ull; };
+        for (const float v : {m.approach, m.size, m.perfect, m.late}) add(v);
+        for (const Orb& o : m.orbs) add(o.time), add(o.x), add(o.y), add(o.type == OrbType::Hold ? o.hold : 0);
+        return h;
+    }
+
+    std::string percent(float part) {
+        char b[24];
+        std::snprintf(b, sizeof b, "%.2f%%", part * 100);
+        return b;
+    }
+
+    ImU32 colorOf(const std::string& grade) {
+        return grade[0] == 'S' ? hud::kGold : grade == "A" ? IM_COL32(120, 230, 140, 255) : grade == "B" ? hud::kBlue : grade == "C" ? hud::kLilac : hud::kRed;
+    }
 
     float musicGain(float slider) { return kMusicGain * slider * slider; }
 
@@ -67,6 +94,7 @@ void RhythmStage::listSongs() {
         if (Beatmap m; loadBeatmap(s.file, m, s.error)) {
             s.title = m.title;
             s.orbs = m.played().orbs.size();
+            s.best = bestOf(s.file, m.played());
             s.video = m.video;
             s.hasVideo = std::filesystem::exists(m.video, gone);
         }
@@ -74,6 +102,30 @@ void RhythmStage::listSongs() {
     }
     std::sort(fresh.begin(), fresh.end(), [](const Song& a, const Song& b) { return std::tie(a.title, a.file) < std::tie(b.title, b.file); });
     songs_ = std::move(fresh);
+}
+
+RhythmStage::Best RhythmStage::bestOf(const std::filesystem::path& file, const Beatmap& played) {
+    std::ifstream in(bestFile(file));
+    Best b;
+    unsigned long long mark = 0;
+    if (!(in >> mark >> b.score >> b.combo >> b.accuracy >> b.grade) || mark != markOf(played)) return {};
+    return b;
+}
+
+// Only of a whole song that was not failed.
+void RhythmStage::keepBest() {
+    isRecord_ = !failed_ && from_ <= map_.start && game_.score > best_.score;
+    if (!isRecord_) return;
+    best_ = {game_.score, game_.bestCombo, game_.accuracy(), game_.grade()};
+    std::ofstream(bestFile(file_)) << markOf(map_) << ' ' << best_.score << ' ' << best_.combo << ' ' << best_.accuracy << ' ' << best_.grade << '\n';
+    for (Song& s : songs_)
+        if (s.file == file_) s.best = best_;
+}
+
+void RhythmStage::finishSong() {
+    phase_ = Phase::Ended;
+    game_.update(time_);
+    keepBest();
 }
 
 bool RhythmStage::open(const std::filesystem::path& file) {
@@ -103,12 +155,21 @@ void RhythmStage::begin(double from) {
     wait_ = kWait;
     game_.start(map_, from);
     started_ = true;
-    told_ = 0;
+    told_ = toldMisses_ = toldStrays_ = comboBefore_ = 0;
+    failed_ = isRecord_ = false;
+    best_ = bestOf(file_, map_);
 }
 
 RhythmStage::News RhythmStage::takeNews() {
     const int perfects = game_.count(Judgement::Perfect);
-    return {std::exchange(started_, false), perfects - std::exchange(told_, perfects)};
+    const int misses = game_.count(Judgement::Miss);
+    News n{std::exchange(started_, false), perfects - std::exchange(told_, perfects), misses - std::exchange(toldMisses_, misses),
+        game_.strays - std::exchange(toldStrays_, game_.strays)};
+    // what closes together when the song is over is not news
+    if (phase_ == Phase::Ended && !failed_) n.misses = 0;
+    n.brokeCombo = n.misses && comboBefore_ >= kNoticedCombo;
+    comboBefore_ = game_.combo;
+    return n;
 }
 
 // Measures the sound for the equalizer without making the song wait.
@@ -182,7 +243,7 @@ void RhythmStage::update(float dt, bool playing, float volume, const Settings& s
         closing_ -= dt;
         if (closing_ <= 0) {
             time_ += 60;
-            phase_ = Phase::Ended;
+            finishSong();
         }
     } else if (wait_ > 0) {
         wait_ -= dt;
@@ -198,7 +259,7 @@ void RhythmStage::update(float dt, bool playing, float volume, const Settings& s
         time_ = std::max(time_, clock_.time - offset_);
         if (video_.hasEnded()) {
             time_ += 60;  // closes what was still open
-            phase_ = Phase::Ended;
+            finishSong();
         } else if (map_.end > 0 && clock_.time >= map_.end) {
             // cut before the end of the video: the last orb still has its time
             video_.pause();
@@ -207,6 +268,11 @@ void RhythmStage::update(float dt, bool playing, float volume, const Settings& s
         }
     }
     game_.update(time_);
+    if (phase_ != Phase::Ended && settings.musicFail > 0 && game_.health <= 0) {
+        failed_ = true;
+        video_.pause();
+        phase_ = Phase::Ended;
+    }
 }
 
 Vec3 RhythmStage::placeOf(const Orb& o) const {
@@ -234,6 +300,7 @@ Judgement RhythmStage::shoot(std::vector<Bullet>& bullets, double interval) {
         b.didHit = true;
         landed_.push_back({x, y, time_});
     }
+    if (counts && !done && game_.showsOrb(time_)) game_.stray(time_);
     return result;
 }
 
@@ -286,9 +353,11 @@ void RhythmStage::deleteSong() {
         map_ = {};
         file_.clear();
     }
+    std::error_code none;
     if (!recycle(toDelete_.file)) notice_ = "The beatmap could not be deleted";
     else {
         if (withVideo && !recycle(toDelete_.video)) notice_ = "The video could not be deleted";
+        std::filesystem::remove(bestFile(toDelete_.file), none);
         std::error_code e;  // the folder of the song only goes away when nothing is left in it
         const auto home = toDelete_.file.parent_path();
         if (home != folder_) std::filesystem::remove(home, e);
@@ -343,7 +412,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
         const std::string where = textOf(s.file.lexically_relative(folder_));
         if (!filter.PassFilter((s.title + " " + where).c_str())) continue;
         ImGui::PushID(where.c_str());
-        const std::string detail = !s.error.empty() ? "cannot be read" : !s.hasVideo ? "video not found" : std::to_string(s.orbs) + " orbs";
+        const std::string detail = !s.error.empty() ? "cannot be read" : !s.hasVideo ? "video not found" : std::to_string(s.orbs) + " orbs" + (s.best.score ? "   " + s.best.grade + "  " + percent(s.best.accuracy) + "  " + std::to_string(s.best.score) : "");
         const unsigned off = !s.error.empty() ? 7 : !s.hasVideo ? 1 : 0;
         switch (kit.actions(s.title, detail, {"PLAY", "EDIT", "COPY", "DELETE"}, off)) {
             case 0: toPlay = s.file; break;
@@ -358,6 +427,8 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     }
     kit.section("WHILE PLAYING");
     kit.onOff("Show the Video", settings.musicVideo);
+    kit.onOff("Fail When the Health Runs Out", settings.musicFail, "Each miss takes health and each good hit gives some back. Off, the song always goes to its end.");
+    kit.onOff("Weapon Recoil", settings.musicRecoil, "Off, each shot goes exactly where the crosshair is, however fast the song asks for them.");
     kit.onOff("Kill Banner on Each Perfect", settings.musicBanner);
     kit.endList();
     const bool owns = !toDelete_.file.empty() && ownsVideo(toDelete_);
@@ -380,6 +451,7 @@ void RhythmStage::buildCanvas() {
     if (editor_) return;  // the editor covers the whole window
     const VideoArea area{{0, 0}, {kW, kH}};
     if (phase_ == Phase::Empty || phase_ == Phase::Ended) return;
+    drawWay(dl, area, map_, game_.states(), time_);
     for (size_t i = 0; i < map_.orbs.size() && i < game_.states().size(); i++)
         drawPoints(dl, area, map_.orbs[i], game_.states()[i], time_);
     std::erase_if(landed_, [&](const Landed& l) { return time_ - l.at > kLandedLast || time_ < l.at; });
@@ -406,6 +478,7 @@ std::vector<SpaceScene::Ball> RhythmStage::balls() const {
     std::vector<SpaceScene::Ball> all;
     if (phase_ == Phase::Empty || phase_ == Phase::Ended) return all;
     const double approach = map_.approach / 1000;
+    int waiting = 0;  // before this one: the farther in the line, the fainter
     for (size_t i = 0; i < map_.orbs.size() && i < game_.states().size() && all.size() < SpaceScene::kMaxBalls; i++) {
         const Orb& o = map_.orbs[i];
         const OrbState& s = game_.states()[i];
@@ -417,6 +490,7 @@ std::vector<SpaceScene::Ball> RhythmStage::balls() const {
         b.radius = map_.size * wall_.width / kVideoAspect;
         b.isHold = o.type == OrbType::Hold;
         b.opacity = float(std::clamp((time_ - appears) / std::min(kFadeIn, approach * .5), 0., 1.));
+        if (s.result == Judgement::None) b.opacity *= waiting == 0 ? 1.f : waiting == 1 ? .8f : .6f, waiting++;
         if (s.result == Judgement::Miss) {
             // nobody broke it: fades away
             b.isMissed = true;
@@ -454,21 +528,54 @@ void RhythmStage::draw(Renderer& renderer, const Camera& view, float exposure) {
 
 // Points with the accuracy beside them.
 void RhythmStage::drawScore(ImVec2 center, float size) const {
-    char accuracy[24];
-    std::snprintf(accuracy, sizeof accuracy, "%.1f%%", game_.accuracy() * 100);
-    hud::drawPair(center, size, std::to_string(game_.score), accuracy);
+    hud::drawPair(center, size, std::to_string(game_.score), percent(game_.accuracy()));
 }
 
 // The end of the song.
 void RhythmStage::drawResults(float dpi) const {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
-    const float middle = screen.x / 2, top = std::max(screen.y * .5f - 240 * dpi, screen.y * .133f + 50 * dpi);
+    const float middle = screen.x / 2, top = std::max(screen.y * .5f - 150 * dpi, screen.y * .133f + 165 * dpi);
     drawScore({middle, top}, 84 * dpi);
+    const std::string grade = failed_ ? "FAILED" : game_.grade();
+    hud::draw(hud::Font::Number, {middle, top - 112 * dpi}, (failed_ ? 84 : 120) * dpi, failed_ ? hud::kRed : colorOf(grade), grade.c_str());
     const auto count = [&](Judgement j) { return std::to_string(game_.count(j)); };
     hud::drawStats({middle, top + 100 * dpi}, {{std::to_string(game_.bestCombo), "Best combo", hud::kRed},
-        {count(Judgement::Perfect), "Perfect", hud::kGold}, {count(Judgement::Ok), "Ok", hud::kBlue},
+        {count(Judgement::Perfect), "Perfect", hud::kGold}, {count(Judgement::Ok), "Ok", hud::kBlue}, {count(Judgement::Meh), "Bad", hud::kPale},
         {count(Judgement::Miss), "Miss", hud::kLilac}}, 44 * dpi, 130 * dpi, 17 * dpi);
     hud::draw(hud::Font::Text, {middle, top + 196 * dpi}, 17 * dpi, hud::kPale, "Reload key: play again     Esc: songs");
+    const std::string best = isRecord_ ? "New record!" : best_.score ? "Record: " + best_.grade + "  " + percent(best_.accuracy) + "  " + std::to_string(best_.score) : "";
+    if (!best.empty()) hud::draw(hud::Font::Text, {middle, top + 236 * dpi}, 20 * dpi, isRecord_ ? hud::kGold : hud::kLilac, best.c_str());
+}
+
+void RhythmStage::drawMatch(float dpi) const {
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    // points, accuracy and grade on the right
+    const float right = screen.x - 130 * dpi;
+    char score[24];
+    std::snprintf(score, sizeof score, "%07d", game_.score);
+    hud::draw(hud::Font::Number, {right, 44 * dpi}, 46 * dpi, hud::kWhite, score);
+    const std::string grade = game_.grade();
+    hud::drawRow({right, 86 * dpi}, {{percent(game_.accuracy()), 24 * dpi, hud::kLilac}, {grade, 28 * dpi, colorOf(grade), hud::Font::Number, 12 * dpi}});
+    // health on the left
+    const ImVec2 from{40 * dpi, 40 * dpi}, size{300 * dpi, 10 * dpi};
+    const float h = game_.health;
+    dl->AddRectFilled(from, {from.x + size.x, from.y + size.y}, IM_COL32(0, 0, 0, 110));
+    dl->AddRectFilled(from, {from.x + size.x * h, from.y + size.y}, h > .5f ? hud::kWhite : h > .25f ? hud::kGold : hud::kRed);
+    // each of the last hits beside the timing, in the middle: on the left the early ones
+    const float middle = screen.x / 2, y = screen.y - 46 * dpi, half = 130 * dpi, tall = 7 * dpi;
+    const auto band = [&](float ms, ImU32 color) { dl->AddRectFilled({middle - half * ms / map_.late, y - tall / 2}, {middle + half * ms / map_.late, y + tall / 2}, color); };
+    band(map_.late, IM_COL32(200, 160, 90, 150));
+    band((map_.perfect + map_.late) / 2, IM_COL32(110, 210, 120, 190));
+    band(map_.perfect, IM_COL32(90, 180, 255, 230));
+    dl->AddRectFilled({middle - dpi, y - 13 * dpi}, {middle + dpi, y + 13 * dpi}, hud::kWhite);
+    constexpr double kShown = 4;
+    for (const OrbState& s : game_.states()) {
+        const double age = time_ - s.hitAt;
+        if (s.first == Judgement::None || age < 0 || age > kShown) continue;
+        const float x = middle + half * float(std::clamp(s.error * 1000 / map_.late, -1., 1.));
+        dl->AddRectFilled({x - 1.5f * dpi, y - 10 * dpi}, {x + 1.5f * dpi, y + 10 * dpi}, IM_COL32(255, 255, 255, int(220 * (1 - age / kShown))));
+    }
 }
 
 RhythmStage::Standing RhythmStage::standing() const {
@@ -476,7 +583,7 @@ RhythmStage::Standing RhythmStage::standing() const {
     const bool counting = phase_ != Phase::Closing && phase_ != Phase::Loading && wait_ > 0;
     const double left = phase_ == Phase::Empty || phase_ == Phase::Ended ? 0 : counting ? wait_ : std::max(end - std::max(time_, map_.start), 0.);
     return {map_.title, left, game_.accuracy(),
-        game_.score, game_.combo, game_.bestCombo, game_.count(Judgement::Perfect), game_.count(Judgement::Ok), game_.count(Judgement::Miss)};
+        game_.score, game_.combo, game_.bestCombo, game_.count(Judgement::Perfect), game_.count(Judgement::Ok), game_.count(Judgement::Meh), game_.count(Judgement::Miss)};
 }
 
 // What only this mode says, below the top of the screen; the combo, while there is one, at the bottom.
@@ -490,10 +597,11 @@ void RhythmStage::drawHud(float dpi) {
     if (phase_ == Phase::Loading)
         hud::draw(Font::Text, under, 19 * dpi, hud::kPale, notice_.empty() ? "Loading..." : notice_.c_str());
     if (phase_ == Phase::Ended) return drawResults(dpi);
+    if (phase_ != Phase::Loading) drawMatch(dpi);
     if (game_.combo != std::exchange(shownCombo_, game_.combo)) comboAt_ = ImGui::GetTime();
     if (game_.combo <= 0) return;
     const float jump = 1 + .28f * float(std::exp(-(ImGui::GetTime() - comboAt_) * 14));
-    hud::draw(Font::Number, {middle, screen.y - 118 * dpi}, 84 * dpi * jump, hud::kRed, std::to_string(game_.combo).c_str());
+    hud::draw(Font::Number, {middle, screen.y - 118 * dpi}, 84 * dpi * jump, hud::kRed, (std::to_string(game_.combo) + "x").c_str());
 }
 
 void RhythmStage::openForTest(const std::filesystem::path& song, double from, bool edit, bool isNew) {
@@ -519,9 +627,9 @@ bool RhythmStage::wantsShot() const {
 }
 
 std::string RhythmStage::summary() const {
-    char b[256];
-    std::snprintf(b, sizeof b, "phase %d time %.3f video %.3f score %d combo %d perfect %d ok %d miss %d notice %s", int(phase_), time_,
+    char b[384];
+    std::snprintf(b, sizeof b, "phase %d time %.3f video %.3f score %d combo %d perfect %d ok %d meh %d miss %d stray %d health %.3f accuracy %.4f grade %s%s notice %s", int(phase_), time_,
         video_.time(), game_.score, game_.combo, game_.count(Judgement::Perfect), game_.count(Judgement::Ok),
-        game_.count(Judgement::Miss), notice_.c_str());
+        game_.count(Judgement::Meh), game_.count(Judgement::Miss), game_.strays, game_.health, game_.accuracy(), game_.grade().c_str(), failed_ ? " FAILED" : "", notice_.c_str());
     return b;
 }

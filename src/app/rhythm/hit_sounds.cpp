@@ -15,6 +15,13 @@ namespace {
     double tick(double t) { return tone(t, 2400, 2000, .004, .009); }
     double drum(double t) { return tone(t, 260, 70, .025, .09); }
 
+    // Two rough notes that do not agree, falling: nothing else in the mode sounds like it.
+    double wrong(double t) {
+        const auto rough = [&](double f) { return std::tanh(4 * tone(t, f * 1.35, f, .05, .12)); };
+        return .42 * rough(155) + .42 * rough(219);
+    }
+    double empty(double t) { return tone(t, 190, 120, .01, .02); }
+
     struct Kind {
         const char* name;
         double (*wave)(double t);  // -1 to 1, t in seconds; null: the hit sounds of the bots
@@ -47,11 +54,21 @@ namespace {
 
 HitSounds::HitSounds() {
     for (const Kind& k : kKinds) made_.push_back(k.wave ? Pair{make(k, 0, 1), make(k, kOkCents, kOkGain)} : Pair{});
+    miss_ = make({"Miss", wrong}, 0, 1);
+    stray_ = make({"Stray", empty}, 0, .5f);
 }
 
 int HitSounds::count() { return int(std::size(kKinds)); }
 
 const char* HitSounds::name(int which) { return kKinds[size_t(std::clamp(which, 0, count() - 1))].name; }
+
+void HitSounds::miss(Sound& sound, float volume, bool brokeCombo) {
+    if (volume > 0) sound.playApart(miss_, volume * volume * (brokeCombo ? 1.f : .6f));
+}
+
+void HitSounds::stray(Sound& sound, float volume) {
+    if (volume > 0) sound.playApart(stray_, volume * volume);
+}
 
 void HitSounds::play(Sound& sound, int which, Judgement judgement, float volume, std::vector<SoundEvent>& game) {
     if (judgement == Judgement::None || judgement == Judgement::Miss || volume <= 0) return;
