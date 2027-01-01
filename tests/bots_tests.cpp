@@ -194,8 +194,8 @@ int main() {
         Hit c = bumps(1.2f, 1, light, m);
         verifies("knife from the front", c.damage, 50, 50);
         verifies("   does not count as backstab", c.backstab, 0, 0);
-        verifies("   three swings kill with armor", float(bumps(1.2f, 1, light, m).killed) + 2
-            * float(bumps(1.2f, 1, light, m).killed), 2, 2);
+        verifies("   two swings do not kill with armor", bumps(1.2f, 1, light, m).killed, 0, 0);
+        verifies("   three swings kill with armor", bumps(1.2f, 1, light, m).killed, 1, 1);
         spawns(12);
         verifies("heavy from the front", bumps(1.2f, 1, strong, m).damage, 75, 75);
         verifies("   two kill with armor", bumps(1.2f, 1, strong, m).killed, 1, 1);
