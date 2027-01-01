@@ -114,7 +114,7 @@ void App::controlsPage() {
             kit.pair("Sniper Rifle Aim", settings.toggleScope, "Hold", "Toggle");
             for (const Action a : {ActReload, ActInspect}) keyRow(a);
             kit.section("EQUIP");
-            for (const Action a : {ActPrimary, ActSecondary, ActMelee, ActLastWeapon}) keyRow(a);
+            for (const Action a : {ActPrimary, ActSecondary, ActMelee, ActLastWeapon, ActNextWeapon, ActPreviousWeapon}) keyRow(a);
             kit.pair("Auto-Equip Prioritizes", settings.autoEquip, "Most Recent", "Strongest", "Which weapon comes back after an ability or the spike.");
             break;
         default:

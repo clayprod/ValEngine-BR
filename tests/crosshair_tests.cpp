@@ -74,6 +74,13 @@ int main() {
     verifies("two slots", q.t[ActJump][0] == ' ' && q.t[ActJump][1] == kWheelDown);
     q.bind(ActCrouch, 1, ' ');
     verifies("repeated key leaves the other action", q.t[ActJump][0] == 0 && q.t[ActCrouch][1] == ' ');
+    Keys wheel;
+    verifies("next and previous weapon start without a key", !wheel.t[ActNextWeapon][0] && !wheel.t[ActPreviousWeapon][0]);
+    verifies("next weapon: primary, secondary, knife, primary", slotAfter(0, 1) == 1 && slotAfter(1, 1) == 2 && slotAfter(2, 1) == 0);
+    verifies("previous weapon: the other way around", slotAfter(0, -1) == 2 && slotAfter(2, -1) == 1 && slotAfter(1, -1) == 0);
+    wheel.bind(ActJump, 1, kWheelDown);
+    wheel.bind(ActNextWeapon, 0, kWheelDown);
+    verifies("the wheel leaves the jump for the weapons", !wheel.t[ActJump][1] && wheel.t[ActNextWeapon][0] == kWheelDown);
     Toggle a;
     verifies("toggle", a.step(true, true) && a.step(true, true) && a.step(false, true) && !a.step(true, true)
         && !a.step(false, true));
@@ -84,6 +91,7 @@ int main() {
     x.sens = .314f;
     x.adsSens = 1.2f;
     x.toggleCrouch = 1;
+    q.bind(ActPreviousWeapon, 0, kWheelUp);
     x.keys = q;
     x.crosshairs.push_back(c);
     x.crosshairs[1].name = "Pro 1";

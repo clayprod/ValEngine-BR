@@ -85,12 +85,13 @@ Command App::handsCommand() {
     c.crouch = crouches.step(valid[ActCrouch], settings.toggleCrouch > 0);
     if (clicked[ActJump] && alive) jumpRequested = true;
     if (hasWeapons && !request.reading && alive && defuse.since < 0 && !(usesAbilities() && abilities->blocksWeapons())) {
+        const int turn = int(clicked[ActNextWeapon]) - int(clicked[ActPreviousWeapon]), wanted = turn ? slotAfter(hand, turn) : -1;
         for (int q = 0; q < 2; q++)
-            if (clicked[size_t(ActPrimary + q)] && hand != q) {
+            if ((clicked[size_t(ActPrimary + q)] || wanted == q) && hand != q) {
                 use(loadout[size_t(q)], skinInUse[loadout[size_t(q)]]);
                 break;
             }
-        if (clicked[ActMelee]) hand = 2;
+        if (clicked[ActMelee] || wanted == 2) hand = 2;
         else if (clicked[ActLastWeapon]) {
             // with an ability in the hands, the last weapon is the one that was there before it
             const int last = usesAbilities() && abilityTook ? abilityHand : lastHand;

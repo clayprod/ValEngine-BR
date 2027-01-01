@@ -4,12 +4,16 @@
 #include <string>
 
 enum Action {
-    ActForward, ActBack, ActLeft, ActRight, ActJump, ActCrouch, ActWalk, ActPrimary, ActSecondary, ActMelee, ActLastWeapon, ActFire, ActAim,
-        ActReload, ActInspect, ActUse, ActSpike, ActAbilityC, ActAbilityQ, ActAbilityE, ActUltimate, ActShop, ActScoreboard, ActChat, ActRestart, kActionCount
+    ActForward, ActBack, ActLeft, ActRight, ActJump, ActCrouch, ActWalk, ActPrimary, ActSecondary, ActMelee, ActLastWeapon, ActNextWeapon,
+        ActPreviousWeapon, ActFire, ActAim, ActReload, ActInspect, ActUse, ActSpike, ActAbilityC, ActAbilityQ, ActAbilityE, ActUltimate, ActShop, ActScoreboard, ActChat, ActRestart, kActionCount
 };
 
 inline constexpr int kWheelUp = 256, kWheelDown = 257, kKeyCount = 258;
 inline bool isWheel(int key) { return key == kWheelUp || key == kWheelDown; }
+
+// What is in the hand after a turn, 1 to the next one and -1 to the previous: primary (0), secondary (1), knife (2) and around again.
+inline constexpr int kSlots = 3;
+inline int slotAfter(int slot, int turn) { return (slot + turn + kSlots) % kSlots; }
 
 // key: name in the settings file
 struct ActionInfo {
