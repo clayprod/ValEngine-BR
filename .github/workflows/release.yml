@@ -1,5 +1,6 @@
-# A tag such as v1.12.01 builds the .zip here, from the code of the tag, and leaves the release as a draft to be reviewed and published by hand.
-# Started by hand, it only builds the .zip, to try it.
+# A tag such as v1.17.00 builds the .zip and the installer here, from the code of the tag, and publishes the release: who has the game is offered it.
+# Started by hand, it only builds them, to try.
+# The installer, and only it, takes the key (the secret VAL_AES_KEY) and the mappings of the game version in the variable VAL_GAME.
 name: Release
 on:
   push:
@@ -37,10 +38,34 @@ jobs:
       - name: Package
         shell: powershell
         run: powershell -File tools/dev.ps1 package
+      - name: Installer
+        shell: powershell
+        env:
+          VAL_AES_KEY: ${{ secrets.VAL_AES_KEY }}
+          VAL_GAME: ${{ vars.VAL_GAME }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:VAL_AES_KEY -notmatch '^0x[0-9a-fA-F]{64}$') { throw 'The secret VAL_AES_KEY is missing or is not a key' }
+          if ($env:VAL_GAME -notmatch '^\d+\.\d+$') { throw 'The variable VAL_GAME has to be a version, as 13.11' }
+          $from = 'build\installer\ValEngine'
+          New-Item -ItemType Directory -Force build\installer | Out-Null
+          Copy-Item build\package\ValEngine $from -Recurse
+          Remove-Item "$from\local\put the usmap here.txt"
+          Invoke-WebRequest "https://media.valorant-api.com/mappings/release-$($env:VAL_GAME)_br.usmap" -OutFile "$from\local\valorant.usmap" -UseBasicParsing
+          if ((Get-Item "$from\local\valorant.usmap").Length -lt 100KB) { throw 'The mappings did not come' }
+          [IO.File]::WriteAllText("$PWD\$from\.env", "VAL_AES_KEY=$($env:VAL_AES_KEY)`r`nVAL_MAPPINGS=local/valorant.usmap`r`n")
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Host }
+          $version = (Get-Content VERSION -TotalCount 1).Trim() -replace '\.\d+$'
+          & $iscc /Qp "/DVersao=$version" "/DPacote=$PWD\$from" "/O$PWD\build\package" tools\installer\ValEngine.iss
+          if ($LASTEXITCODE) { throw 'The installer failed' }
+          $sum = (Get-FileHash build\package\ValEngine-BR-Instalador.exe -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::AppendAllText("$PWD\build\package\SHA256SUMS.txt", "$sum  ValEngine-BR-Instalador.exe`n")
       - uses: actions/upload-artifact@v7
         with:
           name: ValEngine
           path: |
+            build/package/*.exe
             build/package/*.zip
             build/package/*.update
             build/package/update.txt
@@ -50,13 +75,14 @@ jobs:
         if: github.ref_type == 'tag' && !github.event.repository.private
         with:
           subject-path: |
+            build/package/*.exe
             build/package/*.zip
             build/package/*.update
-      - name: Draft of the release
+      - name: Release
         if: github.ref_type == 'tag'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { echo 'Download the `.zip`, extract it and follow "Play" in the README.'; echo; echo 'Who already has the game updates with its button, and does not need to download anything here.'; echo; echo 'SHA-256:'; echo '```'; cat build/package/SHA256SUMS.txt; echo '```'; } > notes.md
-          gh release create "$GITHUB_REF_NAME" build/package/*.zip build/package/*.update build/package/update.txt build/package/SHA256SUMS.txt --draft --title "ValEngine ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
+          { echo 'Baixe e abra o `ValEngine-BR-Instalador.exe`.'; echo; echo 'Quem ja tem o jogo atualiza pelo botao dentro dele. Se o VALORANT recebeu um patch e o ValEngine parou de ler os arquivos, rode o instalador de novo, na mesma pasta.'; echo; echo 'SHA-256:'; echo '```'; cat build/package/SHA256SUMS.txt; echo '```'; } > notes.md
+          gh release create "$GITHUB_REF_NAME" build/package/*.exe build/package/*.zip build/package/*.update build/package/update.txt build/package/SHA256SUMS.txt --title "ValEngine BR ${GITHUB_REF_NAME#v}" --notes-file notes.md

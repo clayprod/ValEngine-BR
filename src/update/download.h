@@ -10,7 +10,7 @@ namespace update {
 
 // The address may only be http for the computer itself, and only when a test asks for it.
 struct Source {
-    std::string url = "https://github.com/koalabrezo/ValEngine/releases";
+    std::string url = "https://github.com/clayprod/ValEngine-BR/releases";
     bool isLocalTest = false;
 };
 
