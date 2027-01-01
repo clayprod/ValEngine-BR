@@ -39,6 +39,7 @@ add_library(val_rules STATIC
   src/game/drills/walker.cpp
   src/game/maps/map_parts.cpp
   src/game/maps/ways.cpp
+  src/game/modes/arena.cpp
   src/game/modes/narration.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
@@ -91,7 +92,6 @@ add_library(val_game STATIC
   src/game/spike/spike_view.cpp
   src/game/maps/arena_scene.cpp
   src/game/maps/level.cpp
-  src/game/modes/arena.cpp
   src/game/modes/game_mode.cpp
   src/game/ui/countdown.cpp
   src/game/ui/kill_banner.cpp
