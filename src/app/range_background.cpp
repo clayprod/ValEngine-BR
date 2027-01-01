@@ -89,7 +89,7 @@ bool RangeBackdrop::prepare(ID3D11Device* d) {
     CD3D11_SAMPLER_DESC sampler(D3D11_DEFAULT);
     const CD3D11_BUFFER_DESC cb(sizeof(Frame), D3D11_BIND_CONSTANT_BUFFER);
     if (FAILED(d->CreateBuffer(&cb, nullptr, &constants_)) || FAILED(d->CreateRasterizerState(&raster, &raster_))
-        || FAILED(d->CreateSamplerState(&sampler, &sampler_)) || FAILED(d->CreateDepthStencilState(&depth, &depth_))
+        || FAILED(sampler_.create(d, sampler)) || FAILED(d->CreateDepthStencilState(&depth, &depth_))
         || FAILED(d->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &vs_))
         || FAILED(d->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &ps_))) {
         error_ = "Direct3D could not create the background resources.";

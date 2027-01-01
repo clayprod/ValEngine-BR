@@ -36,7 +36,9 @@ public:
     // The image has three sizes. The interface is drawn on the screen, which is what the person chose, and then stretched to the window;
     // the world has as many pixels as the screen times scale. stretchesWorld: the world is stretched with the interface; without it, only
     // the interface is, and the world keeps its shape and all that is seen of it. 0 x 0: the size of the window.
-    void show(UINT w, UINT h, float scale, bool stretchesWorld);
+    // samples: of each pixel of the world (MSAA), 1 without it; a graphics card that cannot do that many does the most that it can.
+    void show(UINT w, UINT h, float scale, bool stretchesWorld, UINT samples = 1);
+    UINT samples() const { return samples_; }
     float screenWidth() const { return float(screenW_); }
     float screenHeight() const { return float(screenH_); }
     float windowWidth() const { return float(windowW_); }
@@ -78,6 +80,9 @@ public:
 private:
     template <class T> using P = Microsoft::WRL::ComPtr<T>;
     bool createTargets();
+    bool createSampled();  // what has more than one sample in each pixel
+    UINT possible(UINT samples) const;
+    void flatten(ID3D11ShaderResourceView* sampled, ID3D11UnorderedAccessView* flat);
     void renew(bool isNewWindow);  // the images, after a size changed
     void toWindow();
     void flash(float exposure);
@@ -98,7 +103,14 @@ private:
     P<IDXGISwapChain1> sc_;
     P<ID3D11RenderTargetView> rtv_, rtvJ_, rtvScreen_, rtvNoHalo_;
     P<ID3D11ShaderResourceView> srvI_, srvScreen_, srvNoHalo_, srvCopy_, srvCopyZ_, srvMark_;
-    P<ID3D11Texture2D> image_, copy_, copyZ_;
+    P<ID3D11Texture2D> image_, copy_, copyZ_, screen_, mask_;
+    // With MSAA the world is drawn in these, and the images above hold the average of the samples. The effects ask for the depth of a
+    // pixel, which is the one of its first sample.
+    P<ID3D11Texture2D> imageS_, screenS_, maskS_;
+    P<ID3D11ShaderResourceView> srvImageS_, srvZS_, srvCopyZS_;
+    P<ID3D11UnorderedAccessView> uavZ_, uavCopyZ_;
+    P<ID3D11PixelShader> psFSamples_;
+    P<ID3D11ComputeShader> csDepth_;
     P<ID3D11VertexShader> vsF_;
     P<ID3D11PixelShader> psF_, psToScreen_, psFromScreen_, psRoom_;
     P<ID3D11DepthStencilState> dsF_;
@@ -113,6 +125,7 @@ private:
     P<ID3D11ShaderResourceView> srvShown_;  // the screen, to be stretched; null when it has the size of the window
     P<ID3D11PixelShader> psStretch_;
     UINT w_ = 0, h_ = 0, screenW_ = 0, screenH_ = 0, windowW_ = 0, windowH_ = 0, askedW_ = 0, askedH_ = 0;
+    UINT samples_ = 1, askedSamples_ = 1;
     float scale_ = 1;
     bool stretchesWorld_ = false;
     bool tearing_ = false, noHalo_ = false;  // noHalo_: this frame has something without halo

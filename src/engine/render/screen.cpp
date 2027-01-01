@@ -21,8 +21,6 @@ bool Screen::init(ID3D11Device* dev, const Place& canvas, const Place& image, st
         | D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_DEFAULT, 0, 1, 0, D3D11_RESOURCE_MISC_GENERATE_MIPS);
     const CD3D11_RENDER_TARGET_VIEW_DESC rd(D3D11_RTV_DIMENSION_TEXTURE2D, DXGI_FORMAT_R8G8B8A8_UNORM);
     CD3D11_SAMPLER_DESC sd(D3D11_DEFAULT);
-    sd.Filter = D3D11_FILTER_ANISOTROPIC;
-    sd.MaxAnisotropy = 8;
     CD3D11_DEPTH_STENCIL_DESC zd(D3D11_DEFAULT);
     zd.DepthFunc = D3D11_COMPARISON_GREATER;
     zd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
@@ -35,7 +33,7 @@ bool Screen::init(ID3D11Device* dev, const Place& canvas, const Place& image, st
         && right(dev->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &ps_))
         && right(dev->CreateBuffer(&bc, nullptr, &cb_)) && right(dev->CreateTexture2D(&td, nullptr, &canvas_))
         && right(dev->CreateRenderTargetView(canvas_.Get(), &rd, &target_))
-        && right(dev->CreateShaderResourceView(canvas_.Get(), nullptr, &reads_)) && right(dev->CreateSamplerState(&sd, &sa_))
+        && right(dev->CreateShaderResourceView(canvas_.Get(), nullptr, &reads_)) && right(sa_.create(dev, sd))
         && right(dev->CreateDepthStencilState(&over, &ds_)) && right(dev->CreateDepthStencilState(&zd, &dsImage_))
         && right(dev->CreateBlendState(&bd, &blend_));
 }

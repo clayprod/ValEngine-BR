@@ -2,6 +2,7 @@
 #pragma once
 #include "app/file_picker.h"
 #include "engine/render/renderer.h"
+#include "engine/render/texture_filter.h"
 #include "game/settings/settings.h"
 
 class MenuKit;
@@ -23,7 +24,7 @@ private:
     P<ID3D11ShaderResourceView> image_;
     P<ID3D11Buffer> constants_;
     P<ID3D11DepthStencilState> depth_;
-    P<ID3D11SamplerState> sampler_;
+    GameSampler sampler_;
     P<ID3D11RasterizerState> raster_;
     P<ID3D11VertexShader> vs_;
     P<ID3D11PixelShader> ps_;

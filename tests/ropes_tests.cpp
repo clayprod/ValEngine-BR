@@ -72,6 +72,9 @@ static void arena() {
     World w;
     w.add(Box{{-3000, -3000, -50}, {3000, 3000, 0}});
     w.add(Box{{1400, -200, 0}, {1600, 200, 300}});
+    // large ones: nobody touches their sides from the middle of them
+    const Box large[]{{{-2200, -700, 0}, {-1100, 700, 300}}, {{-600, 1100, 0}, {700, 2400, 250}}};
+    for (const Box& o : large) w.add(o);
     w.prepare();
     Arena a(w);
     a.reset(7);
@@ -93,6 +96,8 @@ static void arena() {
             const Bot& q = b.list[i];
             const float d = std::hypot(q.j.pos.x, q.j.pos.y);
             near |= q.alive && !alive[i] && (d < Arena::kNearest - 20 || d > a.farthest + 20);
+            for (const Box& o : large)
+                inside |= q.alive && q.j.pos.x > o.min.x && q.j.pos.x < o.max.x && q.j.pos.y > o.min.y && q.j.pos.y < o.max.y && q.j.pos.z < o.max.z - 20;
             inside |= q.alive && w.deeper(q.j.pos, 40, q.j.height).background > 3;
             alive[i] = q.alive;
         }

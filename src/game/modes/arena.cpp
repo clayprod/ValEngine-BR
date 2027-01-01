@@ -8,13 +8,22 @@ void Arena::reset(unsigned seed) {
     reached = streak = best = 0;
 }
 
+// The sky has to be seen from there. Touching nothing is not enough: what touches is the surface of a box, and the middle of a large one
+// is far from all of them.
+bool Arena::isFree(const Vec3& p) const {
+    if (world_->deeper(p, 60, 196).background > 2) return false;
+    for (const Vec3& side : {Vec3{0, 0, 0}, Vec3{45, 0, 0}, Vec3{-45, 0, 0}, Vec3{0, 45, 0}, Vec3{0, -45, 0}})
+        if (world_->raycast(p + side + Vec3{0, 0, 3000}, p + side + Vec3{0, 0, 5}, true).found) return false;
+    return true;
+}
+
 std::optional<Vec3> Arena::appear(size_t which, const std::vector<Bot>& list, const Vec3& eye) {
     if (runners_.size() <= which) runners_.resize(which + 1);
-    for (int n = 0; n < 12; n++) {
+    for (int n = 0; n < 24; n++) {
         const float turn = chance() * 6.2831853f, away = kNearest + (std::max(farthest, kNearest + 100) - kNearest) * chance();
         const Vec3 p{std::cos(turn) * away, std::sin(turn) * away, 1};
         const auto near = [&](const Vec3& o, float most) { return std::hypot(o.x - p.x, o.y - p.y) < most; };
-        if (near(eye, 700) || world_->deeper(p, 60, 196).background > 2) continue;
+        if (near(eye, 700) || !isFree(p)) continue;
         if (std::any_of(list.begin(), list.end(), [&](const Bot& o) { return o.exists && near(o.j.pos, 250); })) continue;
         Runner& r = runners_[which] = {};
         r.home = away;

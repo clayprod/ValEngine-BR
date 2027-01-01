@@ -126,6 +126,9 @@ float4 psR(V i) : SV_Target {
     return float4(mark[0].rgb * a, a);
 }
 
+// One color, or the order of the triangles would show. mark[0]: color
+float4 psX(V i) : SV_Target { return float4(mark[0].rgb, 1); }
+
 float4 psM(VM i) : SV_Target {
     float r = length(i.q);
     return float4(.02, .018, .016, saturate((1 - r) * 3) * .9);

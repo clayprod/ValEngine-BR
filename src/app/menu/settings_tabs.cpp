@@ -40,6 +40,8 @@ void App::generalPage() {
         importValorantSettings();
     kit.beginList("general", MenuKit::kTop);
     kit.section("ACCESSIBILITY");
+    const std::string xrayHint = "Shows every bot through the walls, in all modes. Its key, " + keyName(settings.keys.t[ActXray][0]) + ", turns it on and off while playing.";
+    kit.onOff("X-Ray", settings.xray, xrayHint.c_str());
     kit.onOff("Show Enemy Highlight", settings.outline);
     kit.inside(true);
     kit.enabled(settings.outline > 0);
@@ -119,7 +121,7 @@ void App::controlsPage() {
             break;
         default:
             kit.section("INTERFACE");
-            for (const Action a : {ActShop, ActScoreboard, ActChat, ActRestart}) keyRow(a);
+            for (const Action a : {ActShop, ActScoreboard, ActChat, ActRestart, ActXray}) keyRow(a);
     }
     kit.endList();
 }
@@ -167,6 +169,14 @@ void App::videoPage() {
     int scale = int(settings.renderScale);
     if (kit.slider("Render Scale", scale, 50, 200, "Of the world only. Below 100: more FPS and less detail. Above it: smoother edges and fewer FPS.", nullptr, "%"))
         settings.renderScale = float(scale);
+    // each level is twice the one before it
+    const auto level = [&](const char* name, float& v, const std::vector<std::string>& names, const char* hint) {
+        int k = 0;
+        while (k + 1 < int(names.size()) && float(2 << k) <= v) k++;
+        if (kit.dropdown(name, k, names, hint)) v = float(1 << k);
+    };
+    level("Anti-Aliasing", settings.antiAliasing, {"None", "MSAA 2x", "MSAA 4x", "MSAA 8x"}, "Smooths the jagged edges of the world, the bots and the weapons. Each level costs the graphics card more.");
+    level("Anisotropic Filtering", settings.anisotropic, {"1x", "2x", "4x", "8x", "16x"}, "Keeps floors and walls sharp when seen at an angle, even far away.");
     kit.onOff("VSync", settings.vsync, "Locks presentation to your monitor refresh rate to eliminate tearing and smooth frame pacing.");
     kit.section("LIMIT FPS");
     fps("Max FPS in Game", settings.gameFps);

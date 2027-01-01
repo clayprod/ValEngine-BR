@@ -21,6 +21,8 @@ struct Settings {
     float resolutionWidth = 0, resolutionHeight = 0;  // stretched to the window; 0: the one of the monitor
     float trueStretch = 0;  // the world is stretched too, and not only the interface
     float renderScale = 100;  // of the world, in %
+    float antiAliasing = 4;  // samples of each pixel of the world: 1, 2, 4 or 8 (MSAA)
+    float anisotropic = 16;  // textures seen at an angle: 1, 2, 4, 8 or 16 times
     float vsync = 0;  // 1: lock presentation to monitor refresh rate (eliminates tearing)
     float showHud = 1;  // off: only the crosshair and the kill banner stay
     float showChat = 1;  // off: no message comes up; its key still opens the chat, also without the HUD
@@ -50,6 +52,7 @@ struct Settings {
     float drillAmmo = 1;  // in drills: 0 the magazine never empties, 1 only the reserve, 2 as in a match
     float arenaBots = 4, arenaFar = 27;  // alive at the same time; meters from the center where the farthest ones appear
     float arenaShoot = 0, arenaComes = 1, arenaTricks = 1;  // shoot back; run to the center; jump and crouch
+    float xray = 0;  // the bots are seen through the walls
     float outline = 1, outlineColor = 0;  // see BotHighlight
     // only for the tests: bots that appear around the player on an open map; see BotsMode
     float botsEnabled = 0, botsCount = 3, botsMode = 0;

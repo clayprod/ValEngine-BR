@@ -29,7 +29,7 @@ struct TestOptions {
     bool visible = false;  // shows the window and lets the sound out; without it the test runs unseen and unheard
     bool fullscreen = false;
     std::array<float, 2> resolution{};  // 0 x 0: the one of the window
-    float renderScale = 100, trueStretch = 0;
+    float renderScale = 100, trueStretch = 0, antiAliasing = 1, anisotropic = 16;
     bool hasPosition = false;
     Vec3 position;
     float yaw = 0;  // radians

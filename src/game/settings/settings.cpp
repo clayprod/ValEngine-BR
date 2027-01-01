@@ -23,6 +23,9 @@ template <class F> static void fields(Settings& a, F f) {
     f("resolution_height", a.resolutionHeight, 0.f, 16384.f);
     f("true_stretch", a.trueStretch, 0.f, 1.f);
     f("render_scale", a.renderScale, 50.f, 200.f);
+    f("anti_aliasing", a.antiAliasing, 1.f, 8.f);
+    f("anisotropic_filtering", a.anisotropic, 1.f, 16.f);
+    f("xray", a.xray, 0.f, 1.f);
     f("vsync", a.vsync, 0.f, 1.f);
     f("toggle_aim", a.toggleAim, 0.f, 1.f);
     f("toggle_scope", a.toggleScope, 0.f, 1.f);

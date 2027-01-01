@@ -139,12 +139,28 @@ float4 psRoom(float4 p : SV_Position) : SV_Target {
     return float4(max(untone(fromMonitor(saturate(c))), 0) / light.z, 1);
 }
 
-float3 finished(int2 at, float3 halo) {
-    float3 x = tImg.Load(int3(at, 0)).rgb;
+float3 finishes(float3 x, float3 halo) {
     if (light.w == 1) return x;
     x = max(x * light.z, 0) + halo;
     return toMonitor(light.w == 2 ? softTone(x) : tone(x));
 }
+
+float3 finished(int2 at, float3 halo) { return finishes(tImg.Load(int3(at, 0)).rgb, halo); }
+
+// With MSAA, each sample in its final color before the average, for the same reason as the points below.
+Texture2DMS<float4> tSamples : register(t2);
+float3 finishedSamples(int2 at, float3 halo) {
+    uint w, h, n;
+    tSamples.GetDimensions(w, h, n);
+    float3 c = 0;
+    for (uint k = 0; k < n; k++) c += finishes(tSamples.Load(at, k).rgb, halo);
+    return c / n;
+}
+
+// The depth of each pixel, for who asks for only one.
+Texture2DMS<float> tDepths : register(t3);
+RWTexture2D<float> flatDepth : register(u1);
+[numthreads(8, 8, 1)] void csDepth(uint3 i : SV_DispatchThreadID) { flatDepth[i.xy] = tDepths.Load(int2(i.xy), 0); }
 
 // bmin: 1 / size of the screen; bmax: size of the image of the world, and whether it is another one
 float4 psF(float4 p : SV_Position) : SV_Target {
@@ -155,6 +171,16 @@ float4 psF(float4 p : SV_Position) : SV_Target {
     int2 a = int2(floor(at)), last = int2(bmax.xy) - 1;
     float3 c[4];
     for (int k = 0; k < 4; k++) c[k] = finished(clamp(a + int2(k & 1, k >> 1), 0, last), halo);
+    return float4(lerp(lerp(c[0], c[1], f.x), lerp(c[2], c[3], f.x), f.y), 1);
+}
+
+float4 psFSamples(float4 p : SV_Position) : SV_Target {
+    float3 halo = light.y > 0 ? tFlash.SampleLevel(sFlash, p.xy * bmin.xy, 0).rgb * light.y : 0;
+    if (bmax.z == 0) return float4(finishedSamples(int2(p.xy), halo), 1);
+    float2 at = p.xy * bmin.xy * bmax.xy - .5, f = frac(at);
+    int2 a = int2(floor(at)), last = int2(bmax.xy) - 1;
+    float3 c[4];
+    for (int k = 0; k < 4; k++) c[k] = finishedSamples(clamp(a + int2(k & 1, k >> 1), 0, last), halo);
     return float4(lerp(lerp(c[0], c[1], f.x), lerp(c[2], c[3], f.x), f.y), 1);
 }
 

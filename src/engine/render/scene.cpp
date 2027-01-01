@@ -1,6 +1,5 @@
 #include "engine/render/scene.h"
 #include "engine/render/scene_shader.h"
-#include "engine/render/texture_filter.h"
 #include "engine/render/shader.h"
 #include <algorithm>
 #include <cfloat>
@@ -65,9 +64,8 @@ bool Scene::init(Renderer& v, const MapCpu& m, std::string& error) {
     };
     dyn(sizeof(Frame), D3D11_BIND_CONSTANT_BUFFER, cb_);
     CD3D11_SAMPLER_DESC sd(D3D11_DEFAULT);
-    filterAsGame(sd);
     sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
-    c(d->CreateSamplerState(&sd, &sa_), "amostrador");
+    c(sa_.create(d, sd), "amostrador");
     CD3D11_SAMPLER_DESC sl(D3D11_DEFAULT);
     c(d->CreateSamplerState(&sl, &sl_), "amostrador");
     CD3D11_SAMPLER_DESC sq(D3D11_DEFAULT);

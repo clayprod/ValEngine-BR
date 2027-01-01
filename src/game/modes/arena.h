@@ -24,6 +24,7 @@ struct Arena : BotPilot {
     std::optional<Vec3> appear(size_t which, const std::vector<Bot>& list, const Vec3& eye) override;
     Command drive(size_t which, const Bot& b, float dt) override;
     bool arrived(size_t which, const Bot& b) override;
+    bool isFree(const Vec3& p) const;  // there is room for someone standing there, and not inside of something
     void died(size_t) override { best = std::max(best, ++streak); }
 
 private:

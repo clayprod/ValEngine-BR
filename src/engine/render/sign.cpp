@@ -162,8 +162,6 @@ bool Sign::init(ID3D11Device* dev, const std::wstring& text, const Vec3& center,
     if (!right(dev->CreateTexture2D(&td, dt.data(), &t)) || !right(dev->CreateShaderResourceView(t.Get(), nullptr, &tex_)))
         return false;
     CD3D11_SAMPLER_DESC sd(D3D11_DEFAULT);
-    sd.Filter = D3D11_FILTER_ANISOTROPIC;
-    sd.MaxAnisotropy = 8;
     CD3D11_DEPTH_STENCIL_DESC zd(D3D11_DEFAULT);
     zd.DepthFunc = D3D11_COMPARISON_GREATER;
     CD3D11_BLEND_DESC bd(D3D11_DEFAULT);
@@ -171,7 +169,7 @@ bool Sign::init(ID3D11Device* dev, const std::wstring& text, const Vec3& center,
     r.BlendEnable = TRUE;
     r.SrcBlend = D3D11_BLEND_SRC_ALPHA;
     r.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
-    return ok_ = right(dev->CreateSamplerState(&sd, &sa_)) && right(dev->CreateDepthStencilState(&zd, &ds_))
+    return ok_ = right(sa_.create(dev, sd)) && right(dev->CreateDepthStencilState(&zd, &ds_))
         && right(dev->CreateBlendState(&bd, &bl_));
 }
 

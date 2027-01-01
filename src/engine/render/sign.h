@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/render/renderer.h"
+#include "engine/render/texture_filter.h"
 
 // A line of text in relief in the air, facing -x, with the first letter in another color. It exists in the world: it has depth,
 // perspective and stays behind bots and walls.
@@ -15,7 +16,7 @@ private:
     P<ID3D11InputLayout> il_;
     P<ID3D11Buffer> vb_, cb_;
     P<ID3D11ShaderResourceView> tex_;
-    P<ID3D11SamplerState> sa_;
+    GameSampler sa_;
     P<ID3D11BlendState> bl_;
     P<ID3D11DepthStencilState> ds_;
     UINT vertices_ = 0;

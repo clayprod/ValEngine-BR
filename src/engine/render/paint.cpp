@@ -1,5 +1,4 @@
 #include "engine/render/paint.h"
-#include "engine/render/texture_filter.h"
 #include <chrono>
 #include <cstring>
 #include <d3dcompiler.h>
@@ -233,11 +232,10 @@ void Paints::init(ID3D11Device* d) {
     for (int k = 0; k < 32; k++) {
         CD3D11_SAMPLER_DESC a(D3D11_DEFAULT);
         if (k & 4) a.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
-        else filterAsGame(a);
         a.AddressU = k & 1 ? D3D11_TEXTURE_ADDRESS_CLAMP : k & 8 ? D3D11_TEXTURE_ADDRESS_MIRROR : D3D11_TEXTURE_ADDRESS_WRAP;
         a.AddressV = k & 2 ? D3D11_TEXTURE_ADDRESS_CLAMP : k & 16 ? D3D11_TEXTURE_ADDRESS_MIRROR : D3D11_TEXTURE_ADDRESS_WRAP;
         a.AddressW = a.AddressU;
-        c(d->CreateSamplerState(&a, &sa_[k]));
+        c(sa_[k].create(d, a, !(k & 4)));
     }
     // Opaque, masked, translucent, additive, modulated and alpha composite: Unreal's blend modes.
     const D3D11_BLEND from[] = {D3D11_BLEND_ONE, D3D11_BLEND_ONE, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_ONE, D3D11_BLEND_DEST_COLOR,

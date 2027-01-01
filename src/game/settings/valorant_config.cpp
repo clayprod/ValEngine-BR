@@ -441,7 +441,8 @@ namespace {
 
         Keys next;
         next.standard();
-        next.t[ActRestart] = {};
+        constexpr Action kOnlyHere[]{ActRestart, ActXray};
+        for (const Action a : kOnlyHere) next.t[a] = {};
         if (const Json* actions = root.get("actionMappings"); actions && actions->kind == Json::Array) {
             for (const Json& entry : actions->items) {
                 if (!isForAll(entry) || isCombination(entry)) continue;
@@ -465,16 +466,17 @@ namespace {
             }
         }
 
-        // VALORANT has no drill to restart: that key stays as it was, unless the game uses it for something else
-        for (size_t s = 0; s < 2; s++) {
-            const int k = keys.t[ActRestart][s];
-            const bool used = std::any_of(next.t.begin(), next.t.end(), [&](const auto& a) { return a[0] == k || a[1] == k; });
-            if (k && !used) next.t[ActRestart][s] = k;
-        }
+        // VALORANT has no drill to restart and no x-ray: those keys stay as they were, unless the game uses them for something else
+        for (const Action only : kOnlyHere)
+            for (size_t s = 0; s < 2; s++) {
+                const int k = keys.t[only][s];
+                const bool used = std::any_of(next.t.begin(), next.t.end(), [&](const auto& a) { return a[0] == k || a[1] == k; });
+                if (k && !used) next.t[only][s] = k;
+            }
 
         Keys base;
         base.standard();
-        base.t[ActRestart] = next.t[ActRestart];
+        for (const Action a : kOnlyHere) base.t[a] = next.t[a];
         int changed = 0;
         for (size_t i = 0; i < kActionCount; i++)
             for (size_t s = 0; s < 2; s++)

@@ -54,6 +54,8 @@ int App::run(HINSTANCE instance) {
         settings.resolutionHeight = test.resolution[1];
         settings.renderScale = test.renderScale;
         settings.trueStretch = test.trueStretch;
+        settings.antiAliasing = test.antiAliasing;
+        settings.anisotropic = test.anisotropic;
     }
     keepShaders(dataFolder / L"shaders");
     if (!openWindow(instance)) return 1;
@@ -265,7 +267,8 @@ void App::showScreen() {
     UINT w = UINT(settings.resolutionWidth), h = UINT(settings.resolutionHeight);
     // chosen on a larger monitor
     if (float(w) > renderer.windowWidth() || float(h) > renderer.windowHeight()) w = h = 0;
-    renderer.show(w, h, settings.renderScale / 100, settings.trueStretch > 0);
+    GameSampler::level = int(settings.anisotropic);
+    renderer.show(w, h, settings.renderScale / 100, settings.trueStretch > 0, UINT(settings.antiAliasing));
 }
 
 void App::beginInterface() {

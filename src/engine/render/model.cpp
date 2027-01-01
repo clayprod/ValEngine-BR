@@ -1,6 +1,5 @@
 #include "engine/render/model.h"
 #include "engine/render/model_shader.h"
-#include "engine/render/texture_filter.h"
 #include "engine/render/shader.h"
 #include <tuple>
 #include <cstring>
@@ -197,9 +196,8 @@ void Painter::init(ID3D11Device* d) {
     dyn(kMaxBones * 64, co);
     dyn(32, cm);
     CD3D11_SAMPLER_DESC sd(D3D11_DEFAULT);
-    filterAsGame(sd);
     sd.AddressU = sd.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
-    c(d->CreateSamplerState(&sd, &sa));
+    c(sa.create(d, sd));
     CD3D11_DEPTH_STENCIL_DESC zd(D3D11_DEFAULT);
     zd.DepthFunc = D3D11_COMPARISON_GREATER_EQUAL;
     Paints::addMark(zd);
@@ -219,6 +217,10 @@ void Painter::init(ID3D11Device* d) {
     c(d->CreateBlendState(&bd, &blR));
     zd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
     c(d->CreateDepthStencilState(&zd, &dsR));
+    zd.DepthFunc = D3D11_COMPARISON_LESS;
+    c(d->CreateDepthStencilState(&zd, &dsX));
+    const auto hidden = compileModel("psX", "ps_5_0");
+    c(d->CreatePixelShader(hidden->GetBufferPointer(), hidden->GetBufferSize(), nullptr, &psX));
 }
 
 void Painter::climb(ID3D11DeviceContext* x, ID3D11Buffer* b, const void* p, size_t n) const {
@@ -255,6 +257,24 @@ void Painter::highlight(ID3D11DeviceContext* x, const Model& m, const BoneMatric
     x->OMSetDepthStencilState(dsR.Get(), 0);
     x->VSSetShader(vsR.Get(), nullptr, 0);
     x->PSSetShader(psR.Get(), nullptr, 0);
+    const UINT st[] = {52, 64}, of[] = {0, 0};
+    ID3D11Buffer* b[] = {m.vb.Get(), m.vb2.Get()};
+    x->IASetVertexBuffers(0, 2, b, st, of);
+    x->IASetIndexBuffer(m.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
+    for (const auto& s : m.sections)
+        if (const int md = mat[size_t(s.material)].mode; md && md != 3) x->DrawIndexed(UINT(s.total), UINT(s.start), 0);
+    models(x);
+}
+
+void Painter::throughWalls(ID3D11DeviceContext* x, const Model& m, const BoneMatrices& os,
+    const std::vector<MaterialCpu>& mat) const {
+    climb(x, co.Get(), os.data(), sizeof os);
+    bind(x);
+    models(x);
+    x->OMSetBlendState(nullptr, nullptr, ~0u);
+    x->OMSetDepthStencilState(dsX.Get(), 0);
+    x->VSSetShader(vs.Get(), nullptr, 0);
+    x->PSSetShader(psX.Get(), nullptr, 0);
     const UINT st[] = {52, 64}, of[] = {0, 0};
     ID3D11Buffer* b[] = {m.vb.Get(), m.vb2.Get()};
     x->IASetVertexBuffers(0, 2, b, st, of);

@@ -198,6 +198,21 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
     // the first one is the body of the player
     const size_t all = bots.list.size() + 1;
     if (sun_.size() < all) sun_.resize(all);
+    // game colors, in linear light and 2.5 times stronger
+    static const Vec3 colors[] = {{2.5f, .0631f, 0}, {.9907f, .0053f, 1.9374f}, {2.5f, 2.5f, 0}};
+    const Vec3 color = colors[std::clamp(highlight.color, 0, 2)];
+    if (xray) {
+        const Vec3 flat = color * .3f;
+        std::memcpy(q.mark, &flat, sizeof flat);
+        pi_.climb(x, pi_.cb.Get(), &q, sizeof q);
+        for (const Bot& b : bots.list) {
+            const Vec3 d = b.j.pos - cam.eye;
+            if (!b.exists || !b.alive || d.x * cg + d.y * sg < -250) continue;
+            const AgentBody* agent = agents.at(b.agent);
+            const Model& body = agent ? agent->model : body_;
+            pi_.throughWalls(x, body, copyPose(body, agent ? agent->from : from_, bots.bones(b, k)), agent ? agent->mat : mat_);
+        }
+    }
     for (size_t which = 0; which < all; which++) {
         if (!which && !bots.fallen) continue;
         const Bot& b = which ? bots.list[which - 1] : *bots.fallen;
@@ -262,9 +277,6 @@ void BotRenderer::draw(Renderer& v, const Bots& bots, float k, const Camera& cam
             pi_.models(x);
         }
         if (b.alive && highlight.on && highlight.strength > 0) {
-            // game colors, in linear light and 2.5 times stronger
-            static const Vec3 colors[] = {{2.5f, .0631f, 0}, {.9907f, .0053f, 1.9374f}, {2.5f, 2.5f, 0}};
-            const Vec3 color = colors[std::clamp(highlight.color, 0, 2)];
             const float pes = b.ant.pos.z + (b.j.pos.z - b.ant.pos.z) * k,
                 r[8] = {color.x, color.y, color.z, highlight.strength, highlight.width, highlight.distant ? 1.f : 0.f, pes, 0};
             std::memcpy(q.mark, r, sizeof r);

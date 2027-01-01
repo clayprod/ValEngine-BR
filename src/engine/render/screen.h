@@ -2,6 +2,7 @@
 // drawn. The image, such as a video, goes farther away: what is in front hides it and its edges fade into what is behind.
 #pragma once
 #include "engine/render/renderer.h"
+#include "engine/render/texture_filter.h"
 
 class Screen {
 public:
@@ -27,7 +28,7 @@ private:
     P<ID3D11Texture2D> canvas_;
     P<ID3D11RenderTargetView> target_;
     P<ID3D11ShaderResourceView> reads_;
-    P<ID3D11SamplerState> sa_;
+    GameSampler sa_;
     P<ID3D11DepthStencilState> ds_, dsImage_;
     P<ID3D11BlendState> blend_;
     Place canvasPlace_, imagePlace_;

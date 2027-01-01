@@ -28,6 +28,7 @@ public:
     void draw(Renderer& v, const Bots& bots, float k, const Camera& cam, const Light& light, const World& world, const Vec3& sun,
         bool hasSun, const AirLight& air, ID3D11ShaderResourceView* reflection, float dt);
     BotHighlight highlight;
+    bool xray = false;  // the living ones are seen through the walls, in the color of the highlight
     AgentPool agents;
     std::vector<SoundEvent> sounds;  // body hit, head hit, kill
     std::vector<SoundEvent> shot;  // of an enemy, in the order of BotGun

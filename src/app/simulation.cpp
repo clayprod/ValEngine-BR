@@ -54,6 +54,10 @@ void App::readKeys() {
     }
     wasValid = valid;
     if (clicked[ActChat] && chatShows()) chatOpen = !chatOpen;
+    if (clicked[ActXray] && !rhythm) {
+        settings.xray = settings.xray > 0 ? 0.f : 1.f;
+        chat.say(ChatLog::Channel::System, settings.xray > 0 ? "X-Ray on" : "X-Ray off", time);
+    }
     if (ui.captureAction >= 0) captureKey();
     if (!ui.menuOpen && hasWeapons && clicked[ActShop]) ui.shopOpen = !ui.shopOpen && !editor;
 }

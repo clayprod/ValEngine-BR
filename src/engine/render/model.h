@@ -5,6 +5,7 @@
 #include "engine/render/paint.h"
 #include "engine/audio/sound.h"
 #include "engine/render/renderer.h"
+#include "engine/render/texture_filter.h"
 #include <array>
 
 template <class T> using P = Microsoft::WRL::ComPtr<T>;
@@ -46,16 +47,18 @@ struct Painter {
     // mark[1] (width, long range boost, feet height).
     void highlight(ID3D11DeviceContext* x, const Model& m, const BoneMatrices& bones,
         const std::vector<MaterialCpu>& mat) const;
+    // The part of a body that something hides, in one flat color. Before the bodies, which then cover what is not hidden.
+    void throughWalls(ID3D11DeviceContext* x, const Model& m, const BoneMatrices& bones, const std::vector<MaterialCpu>& mat) const;
     Paints originals;
     P<ID3D11VertexShader> vsR;
-    P<ID3D11PixelShader> psR;
+    P<ID3D11PixelShader> psR, psX;
     P<ID3D11BlendState> blR;
-    P<ID3D11DepthStencilState> dsR;
+    P<ID3D11DepthStencilState> dsR, dsX;
     P<ID3D11VertexShader> vs;
     P<ID3D11PixelShader> ps;
     P<ID3D11InputLayout> il;
     P<ID3D11Buffer> cb, co, cm;
-    P<ID3D11SamplerState> sa;
+    GameSampler sa;
     P<ID3D11DepthStencilState> ds;
     P<ID3D11RasterizerState> rs;
 };

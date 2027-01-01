@@ -114,6 +114,7 @@ int main() {
 
         Settings s;
         s.keys.bind(ActRestart, 0, VK_F6);
+        s.keys.bind(ActXray, 0, VK_F7);
         ValorantImport res;
         std::string err;
         const bool ok = importLatestValorantConfig(s, res, err, tempRoot);
@@ -157,6 +158,7 @@ int main() {
             && s.keys.t[ActScoreboard][0] == VK_CAPITAL && s.keys.t[ActChat][0] == 'U');
         verifies("a key with Shift is left out", s.keys.t[ActWalk][0] == VK_LSHIFT);
         verifies("the key to restart a drill stays", s.keys.t[ActRestart][0] == VK_F6);
+        verifies("and the one of the x-ray", s.keys.t[ActXray][0] == VK_F7);
     }
 
     // What is not in the file is the standard of VALORANT, and no longer what was here.

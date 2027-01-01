@@ -3,6 +3,7 @@
 #include "engine/assets/map_file.h"
 #include "engine/render/occlusion.h"
 #include "engine/render/renderer.h"
+#include "engine/render/texture_filter.h"
 #include <map>
 
 class Scene {
@@ -75,7 +76,8 @@ private:
     P<ID3D11Buffer> cb_, inst_, place_;
     std::vector<P<ID3D11Buffer>> matCb_;
     std::vector<char> visible_;
-    P<ID3D11SamplerState> sa_, sc_, sl_;
+    GameSampler sa_;
+    P<ID3D11SamplerState> sc_, sl_;
     P<ID3D11BlendState> blend_, added_;
     P<ID3D11DepthStencilState> writes_, reads_, shadowDs_;
     P<ID3D11RasterizerState> rs_, rsS_;
