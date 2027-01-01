@@ -54,7 +54,7 @@ No menu também dá para criar uma a partir de qualquer MP4, ou copiar pastas de
 ## Publicar uma versão
 
 1. Suba o número em `VERSION` (o último é sempre maior que o anterior) e faça o commit.
-2. `git tag v1.17.02` e `git push origin main v1.17.02`. O GitHub compila, testa, monta o instalador e publica.
+2. `git tag v1.17.03` e `git push origin main v1.17.03`. O GitHub compila, testa, monta o instalador e publica.
 
 Num patch do VALORANT, troque antes o segredo `VAL_AES_KEY` e a variável `VAL_GAME` (por exemplo `13.11`) em Settings, Secrets and variables, Actions.
 

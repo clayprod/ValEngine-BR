@@ -62,6 +62,16 @@ def place(o, level):  # in the video; a jump too long for its time gets shorter,
 def pace(o): return len(o) / max(1, o[-1][0] - o[0][0]) if o else 0
 def pick(maps, level):  # the difficulty of osu! that, on the beat, gets closest to the pace of the level
     return min(((M, on_beat(M[4], M[3], level["gap"], f)) for M in maps for f in (STRAIGHT, TRIPLET)), key=lambda q: abs(pace(q[1]) - level["pace"]))
+def every_other(g, red):  # every whole beat stays; of what falls between them, only the one of every other beat
+    o = []
+    for n in g:
+        t0, b = max((q for q in red if q[0] <= n[0] * 1000 + 2), default=red[0]); k = (n[0] * 1000 - t0) / b
+        if abs(k - round(k)) < .15 or int(k // 1) % 2 == 0: o.append(n)
+    return o
+def levels(maps):  # with a fast beat, the hard level has every note of the insane one: then it leaves some out
+    L = [pick(maps, v) for v in LEVELS]; (M, g), fewer = L[2], every_other(L[2][1], L[2][0][3])
+    if len(g) > .9 * len(L[3][1]) and len(fewer) > 1.1 * len(L[1][1]): L[2] = M, fewer
+    return L
 def convert(name, z):
     maps = []
     for n in z.namelist():
@@ -87,8 +97,8 @@ def convert(name, z):
                 if x.returncode == 0: break
             else: return f"ffmpeg failed: {name}: {x.stderr[-200:]}"
     said = []
-    for v in LEVELS:
-        (_, _, _, red, _), g = pick(maps, v); o = place(g, v); level = v["name"]
+    for v, ((_, _, _, red, _), g) in zip(LEVELS, levels(maps)):
+        o = place(g, v); level = v["name"]
         L = ["VALBEAT1", f"title {title} ({level})", f"video {mp4.name}", f"approach {v['approach']}", f"size {v['size']}", f"perfect {v['perfect']}", f"late {v['late']}", f"bpm {min(400, max(20, 60000 / red[0][1])):.3f}", f"first_beat {max(0, red[0][0] / 1000):.3f}", "division 4"]
         for t, x, y, d in o: P = f"{t:.3f} {x:.4f} {y:.4f}"; L.append(f"hold {P} {d * 1000:.0f}" if d else f"tap {P}")
         (D / f"{folder} ({level}).beatmap").write_text("\n".join(L) + "\n", encoding="utf-8", newline="\n"); said.append(f"{level} {len(o)} orbs, {pace(o):.1f}/s")

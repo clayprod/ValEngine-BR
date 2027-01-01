@@ -1,5 +1,6 @@
 #include "game/rhythm/osu_map.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -158,12 +159,27 @@ bool readOsuMap(const std::string& text, OsuMap& map) {
     return map.notes.size() > 20;
 }
 
+// Every whole beat stays; of what falls between them, only the one of every other beat.
+static std::vector<OsuMap::Note> everyOther(const OsuMap& m, const std::vector<OsuMap::Note>& notes) {
+    std::vector<OsuMap::Note> r;
+    for (const OsuMap::Note& n : notes) {
+        OsuMap::Beat beat = m.beats.front();
+        for (const OsuMap::Beat& b : m.beats)
+            if (b.from <= n.time * 1000 + 2) beat = b;
+        const double k = (n.time * 1000 - beat.from) / beat.length;
+        if (std::fabs(k - std::round(k)) < .15 || std::fmod(std::floor(k), 2) == 0) r.push_back(n);
+    }
+    return r;
+}
+
 std::vector<std::pair<std::string, Beatmap>> osuLevels(const std::vector<OsuMap>& maps) {
-    std::vector<std::pair<std::string, Beatmap>> all;
-    for (const Level& level : kLevels) {
+    constexpr size_t kNormal = 1, kHard = 2, kInsane = 3;
+    struct Track { const OsuMap* from = nullptr; std::vector<OsuMap::Note> notes; };
+    std::array<Track, std::size(kLevels)> tracks;
+    for (size_t i = 0; i < tracks.size(); i++) {
+        const Level& level = kLevels[i];
         // the difficulty of osu! that, on the beat, gets closest to the pace of the level
-        const OsuMap* from = nullptr;
-        std::vector<OsuMap::Note> notes;
+        auto& [from, notes] = tracks[i];
         for (const OsuMap& m : maps)
             for (const std::span<const double> family : {std::span<const double>(kStraight), std::span<const double>(kTriplet)}) {
                 auto found = onBeat(m, level.gap, family);
@@ -171,6 +187,16 @@ std::vector<std::pair<std::string, Beatmap>> osuLevels(const std::vector<OsuMap>
                 from = &m;
                 notes = std::move(found);
             }
+    }
+    // with a fast beat, the hard level has every note of the insane one: then it leaves some out, always on the beat
+    if (Track& hard = tracks[kHard]; hard.from && double(hard.notes.size()) > .9 * double(tracks[kInsane].notes.size())) {
+        auto fewer = everyOther(*hard.from, hard.notes);
+        if (double(fewer.size()) > 1.1 * double(tracks[kNormal].notes.size())) hard.notes = std::move(fewer);
+    }
+    std::vector<std::pair<std::string, Beatmap>> all;
+    for (size_t i = 0; i < tracks.size(); i++) {
+        const Level& level = kLevels[i];
+        const auto& [from, notes] = tracks[i];
         if (!from || notes.empty()) continue;
         Beatmap b;
         b.approach = level.approach;
