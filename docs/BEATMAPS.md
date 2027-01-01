@@ -33,3 +33,8 @@ A new beatmap comes with orbs already placed from the sound of the video (`src/g
 holds on long notes. In the editor, Alt with the mouse wheel moves through the song.
 
 Only the first line, `video` and the orbs are needed.
+
+## From osu!
+
+`python tools/osu_to_beatmap.py <beatmaps folder> <.osz files or a folder>` turns osu! beatmaps into songs, an easy and a hard version of
+each. It needs Python and ffmpeg.
