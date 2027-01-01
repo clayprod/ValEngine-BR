@@ -146,7 +146,7 @@ void GameHud::drawStats(const std::vector<std::pair<std::string, std::string>>& 
         const std::string label = name + ": ";
         const ImVec2 a = art.measure(HudArt::Regular, 10, label), b = art.measure(HudArt::Bold, 10, value);
         const float width = a.x + b.x + 6;
-        art.rect({x, 0}, {width, 17}, kBack);
+        art.rect({x, 0}, {width, 17}, brightBackground ? HudColor{.009f, .016f, .024f, .7f} : kBack);
         art.text(HudArt::Regular, 10, {x + 2, 8.5f - a.y / 2}, label, kName);
         art.text(HudArt::Bold, 10, {x + 2 + a.x, 8.5f - b.y / 2}, value, kValue);
         x += width + 10.5f;

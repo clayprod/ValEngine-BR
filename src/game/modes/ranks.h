@@ -21,9 +21,10 @@ inline constexpr std::array<RankSkill, 9> kRanks{{
     {"Diamond", .44f, 4.5f, .34f, .76f, .88f, .22f, .35f},
     {"Ascendant", .38f, 3.5f, .41f, .82f, .91f, .18f, .29f},
     {"Immortal", .32f, 2.6f, .49f, .88f, .94f, .15f, .23f},
-    {"Radiant", .26f, 1.8f, .58f, .93f, .97f, .12f, .17f},
+    {"Radiant", .185f, 1.04f, .60f, .935f, .96f, .116f, .16f},
 }};
 inline constexpr int kGold = 3;
+inline constexpr int kRadiant = int(kRanks.size()) - 1;
 
 inline void applyRank(BotRules& r, int rank) {
     const RankSkill &k = kRanks[size_t(rank)], &gold = kRanks[kGold];
@@ -35,4 +36,5 @@ inline void applyRank(BotRules& r, int rank) {
     r.misses = (1 - k.sniper) / (1 - gold.sniper);
     r.settle = k.settle;
     r.finalError = k.final;
+    r.radiant = rank == kRadiant;
 }

@@ -1,4 +1,5 @@
 #include "game/maps/level.h"
+#include "game/maps/alpine_range.h"
 #include "engine/assets/puddles.h"
 #include "game/maps/arena_scene.h"
 #include <cmath>
@@ -114,9 +115,17 @@ void buildLevel(Level& level, const std::wstring& request) {
         }
     build(level);
     if (isRoom && !level.isBackdrop) level.file.clear();
-    for (const Block& b : level.blocks) level.blocksWorld.add(b.box, 0, b.surface);
-    for (const Box& b : level.playerWalls) level.blocksWorld.add(b, 1);
-    level.blocksWorld.prepare();
+    setRoomGeometry(level, false);
+}
+
+void setRoomGeometry(Level& level, bool alpine) {
+    World world;
+    if (level.isSkinsRange && alpine) addAlpineRange(world);
+    else for (const Block& b : level.blocks) world.add(b.box, 0, b.surface);
+    for (const Box& b : level.playerWalls) world.add(b, 1);
+    world.prepare();
+    world.veils = std::move(level.blocksWorld.veils);
+    level.blocksWorld = std::move(world);
 }
 
 // They have no place of their own in the file: they are known by the name of their drawing.

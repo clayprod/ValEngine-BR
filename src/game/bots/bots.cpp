@@ -8,6 +8,7 @@
 #include <utility>
 
 static constexpr float kDegrees = .0174532925f;
+static constexpr float kView = 55 * kDegrees;
 // Killed by the spike (FXC_RadianiteBombKill): the body falls slower, by a rate it draws from .55 to .75, and is gone while it does.
 static constexpr float kBlastDeath = .65f, kDissolved = .7f;
 
@@ -322,7 +323,8 @@ void Bots::suspect(Bot& b, const World& m, const Player& player, float dt) {
     constexpr float kChance = .7f, kKnows = .2f, kAhead = .35f;  // seconds
     if (!rules.lifelike || !rules.shootBack || b.dozes || b.seesPlayer || !b.aware) b.guesses = 0;
     if (b.seesPlayer) {
-        b.knew = b.aware && (b.knew || b.tSees > kKnows);
+        const bool acquired = !b.radiant || (b.duel.steady > .1f && b.tSees >= rules.reaction * b.ready);
+        b.knew = b.aware && (b.knew || (acquired && b.tSees > kKnows));
         b.guess = player.pos;
         b.guessWay = {player.vel.x, player.vel.y, 0};
         return;
@@ -350,15 +352,77 @@ Vec3 Bots::exposed(const World& m, const Vec3& from, const Player& player, BotGu
     return reaches(m, from, d * (1 / away), away, gun) ? chest : player.pos + Vec3{0, 0, player.eye};
 }
 
-// A sniper rifle: one shot after the reaction, that nearly always hits the chest; then the bolt, and another. Whoever moves is harder to
-// hit.
+// A target in view is not necessarily in the sights. Turning and braking can
+// overlap with noticing the target, but accuracy only settles after both finish.
+bool Bots::lineUp(Bot& b, const Vec3& from, const Vec3& eye, float dt) {
+    auto& a = b.duel;
+    const Vec3 d = eye - from;
+    const float distance = norm(d);
+    const float yaw = turnTo(b.yaw, std::atan2(d.y, d.x));
+    const float pitch = std::atan2(d.z, std::hypot(d.x, d.y)) - b.motion.pitch;
+    const float angle = std::hypot(yaw, pitch);
+    // A sudden change of direction in the middle of a burst is a fresh acquisition.
+    if (angle > 18 * kDegrees && (a.steady > 0 || norm(eye - a.tracked) > 160)) b.tSees = 0;
+    if (b.tSees == 0) {
+        const float turn = std::clamp((angle / kDegrees - 5) / 40, 0.f, 1.f);
+        const bool repeat = b.angleMemory > 0 && angle < 6 * kDegrees && norm(a.tracked - eye) < 150 && a.motion < .2f;
+        const float variation = std::uniform_real_distribution<float>(.87f, 1.14f)(rng_);
+        a.tracked = eye;
+        // A planned peek needs braking, but the rifle can already be on the angle.
+        // A surprise turn still costs both time and accuracy.
+        a.difficulty = std::max(turn, .45f * a.motion);
+        a.steady = 0;
+        a.correction = .087f + .10f * (variation - 1);
+        b.shooting = false;
+        b.ready = (.94f + .26f * a.motion + .78f * turn) * variation;
+        // Combine placement error at the target (cm) with angular error (degrees).
+        // The quicker attempts are less precise. Long shots still amplify angular error.
+        const float placement = std::atan2(13.6f + 1.4f * a.motion + 3.f * turn, std::max(distance, 1100.f)) / kDegrees;
+        const float drift = rules.error * (.19f + .14f * turn + .015f * a.motion);
+        b.error = std::hypot(placement, drift) * (1 + 1.75f * (1 - variation));
+        if (repeat) b.ready = std::max(.69f, b.ready * .84f);
+        b.angleMemory = 0;
+    }
+    b.tSees += dt;
+    // The crosshair trails a strafe or crouch. A sustained track is easier than
+    // the first few frames, and no new observation is supplied through cover.
+    const float lag = .016f + (.037f + .02f * a.difficulty) * std::exp(-b.tSees / .30f);
+    a.tracked = a.tracked + (eye - a.tracked) * (1 - std::exp(-dt / lag));
+
+    const float tolerance = std::clamp(std::atan2(38.f, distance), 3 * kDegrees, 11 * kDegrees);
+    if (angle > tolerance || b.holdsFire || !b.j.onGround || horizontalSpeed(b.j) > 10) {
+        a.steady = 0;
+        b.shooting = false;
+        return false;
+    }
+    a.steady += dt;
+    if (a.steady < .055f + .065f * a.difficulty) return false;
+    if (b.tSees < rules.reaction * b.ready) return false;
+    b.angleMemory = .65f;
+    return true;
+}
+
+static float headChance(const Bot& b, const BotRules& rules) {
+    if (!b.radiant || !rules.lifelike) return rules.head;
+    // The hurried opening burst is more likely to aim for the chest.
+    return rules.head * (1 - .28f * b.duel.difficulty * std::max(0.f, 1 - b.duel.steady));
+}
+
+// A sniper rifle fires once after settling, then waits for the bolt.
 void Bots::snipe(Bot& b, const World& m, const Player& player, float dt) {
-    constexpr float kMoving = .8f, kAimsAgain = .5f;  // share of the accuracy against who runs; seconds, when the rifle is faster than that
-    b.wait = std::max(0.f, b.wait - dt);
+    constexpr float kAimsAgain = .5f;
+    const float moving = b.radiant ? .86f : .8f;
+    if (!b.radiant) b.wait = std::max(0.f, b.wait - dt);
     if (b.tSees < b.reaction * rules.slower * b.ready || b.wait > 0 || b.holdsFire) return;
     std::uniform_real_distribution<float> u(0, 1);
-    const Vec3 from = b.j.pos + Vec3{0, 0, head(b)}, v = exposed(m, from, player, b.gun) - from;
-    const bool hits = u(rng_) < (1 - (1 - b.accuracy) * rules.misses) * (horizontalSpeed(player) > 200 ? kMoving : 1);
+    const Vec3 from = b.j.pos + Vec3{0, 0, head(b)};
+    const bool high = b.radiant && b.gun == BotGun::Marshal && u(rng_) < headChance(b, rules);
+    const Vec3 eye = player.pos + Vec3{0,0,player.eye};
+    const Vec3 lag = b.radiant && rules.lifelike ? b.duel.tracked - eye : Vec3{};
+    const Vec3 v = (high ? eye : exposed(m, from, player, b.gun)) + lag - from;
+    if (b.radiant && std::fabs(turnTo(b.yaw, std::atan2(v.y, v.x))) > 6 * kDegrees) return;
+    const float rushed = b.radiant && rules.lifelike ? b.duel.difficulty * std::max(0.f, .42f - b.duel.steady) : 0;
+    const bool hits = u(rng_) < (1 - (1 - b.accuracy) * rules.misses - rushed) * (horizontalSpeed(player) > 200 ? moving : 1);
     const float away = norm(v), off = hits ? 0 : (45 + 50 * u(rng_)) * (rng_() & 1 ? 1.f : -1.f) / away,
         g = std::atan2(v.y, v.x) + off, h = std::atan2(v.z, std::hypot(v.x, v.y));
     fire(b, m, player, from, {std::cos(g) * std::cos(h), std::sin(g) * std::cos(h), std::sin(h)}, away);
@@ -371,38 +435,58 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
     const Vec3 eye = player.pos + Vec3{0, 0, player.eye}, from = b.j.pos + Vec3{0, 0, head(b)};
     std::uniform_real_distribution<float> u(0, 1);
     b.tFlash += dt;
+    // At the highest rank, use time behind cover to finish the burst reset or reload.
+    // The trigger still waits for both the weapon and a confirmed sighting.
+    if (b.radiant) {
+        b.wait = std::max(b.wait - dt, -dt);
+        b.angleMemory = b.dozes || !rules.shootBack ? 0 : std::max(0.f, b.angleMemory - dt);
+    }
+    const bool duel = b.radiant && rules.lifelike;
+    if (duel) {
+        const float moving = std::clamp(horizontalSpeed(b.j) / 400.f, 0.f, 1.f);
+        b.duel.motion = std::max(moving, b.duel.motion - 3 * dt);
+    }
     const bool blind = !b.seesPlayer && b.guesses > 0;
-    if ((!b.seesPlayer && !blind) || !b.aware || !rules.shootBack || (b.holdsFire && (!rules.lifelike || isSniper(b.gun)))) {
+    const bool canPrepare = rules.lifelike && (b.radiant || !isSniper(b.gun));
+    if ((!b.seesPlayer && !blind) || !b.aware || !rules.shootBack || (b.holdsFire && !canPrepare) || (duel && b.defuses)) {
         b.tSees = 0;
+        b.duel.steady = 0;
         b.shooting = false;
         b.error = rules.error;
         b.ready = 1;
         return;
     }
     if (blind) {
-        b.tSees = rules.reaction * .5f;  // coming back into sight, the player is still expected
+        b.tSees = duel ? 0 : rules.reaction * .5f;
+        b.duel.steady = 0;
         if (std::exchange(b.guessIn, std::max(0.f, b.guessIn - dt)) > 0) return;
     }
-    if (rules.lifelike && b.tSees == 0) {
+    if (duel) {
+        if (!blind && !lineUp(b, from, eye, dt)) return;
+    } else if (rules.lifelike && b.tSees == 0) {
         // from an aim that was already there to one that has to turn a lot
         constexpr float kFar = 35 * kDegrees;
         const float off = std::min(1.f, std::fabs(turnTo(b.yaw, std::atan2(eye.y - from.y, eye.x - from.x))) / kFar);
         b.ready = .9f + .35f * off;
         b.error = rules.error * (.6f + .4f * off);
     }
-    b.tSees += dt;
+    if (!duel) b.tSees += dt;
     if (isSniper(b.gun) && !blind) return snipe(b, m, player, dt);
     if (!blind && b.tSees < rules.reaction * b.ready) return;
-    b.error = rules.finalError + (std::max(b.error, rules.finalError) - rules.finalError) * std::exp(-dt / rules.settle);
-    b.wait = std::max(b.wait - dt, -dt);
-    if (b.holdsFire) {
+    // The correction starts a few frames after committing to the initial aim.
+    if (duel && !blind && b.duel.correction > 0) b.duel.correction -= dt;
+    else b.error = rules.finalError + (std::max(b.error, rules.finalError) - rules.finalError) * std::exp(-dt / rules.settle);
+    if (!b.radiant) b.wait = std::max(b.wait - dt, -dt);
+    if (b.holdsFire || (b.radiant && rules.lifelike && horizontalSpeed(b.j) > 10)) {
         b.shooting = false;
         return;
     }
+    // Take a moment for a distant shot without waiting for a guaranteed hit.
+    if (duel && !blind && b.tSees < rules.reaction * b.ready + std::clamp((norm(eye - from) - 1600) * .00002f, 0.f, .04f)) return;
     if (!b.shooting && b.wait <= 0) {
         b.shooting = true;
         b.nShot = 0;
-        b.aimsAtHead = u(rng_) < rules.head;
+        b.aimsAtHead = u(rng_) < headChance(b, rules);
         b.pulls = u(rng_) < .5f ? -1.f : 1.f;
     }
     if (!b.shooting || b.wait > 0) return;
@@ -410,12 +494,14 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
     constexpr float kSweeps = 45, kSweep = 6;  // cm; radians per second
     const float across = std::atan2(b.guess.y - from.y, b.guess.x - from.x), swept = kSweeps * std::sin(b.guesses * kSweep) * b.pulls;
     const Vec3 target = blind ? b.guess + Vec3{-std::sin(across) * swept, std::cos(across) * swept, 120}
-        : b.aimsAtHead ? eye : exposed(m, from, player, b.gun), v = target - from;
+        : b.aimsAtHead ? eye : exposed(m, from, player, b.gun);
+    const Vec3 v = target + (duel && !blind ? b.duel.tracked - eye : Vec3{}) - from;
     if (std::fabs(turnTo(b.yaw, std::atan2(v.y, v.x))) > 12 * kDegrees) return;  // still turning
     const float ang = u(rng_) * 6.2831853f,
         r = std::sqrt(u(rng_)) * (b.error + 3 * std::min(1.f, horizontalSpeed(b.j) / 200));
     // Leftover recoil the bot did not control: climbs a little and pulls to one side, rolled for each burst.
-    const float leftover = (1 - rules.control) * std::min(b.nShot * .9f, 6.f);
+    const float crouch = duel ? std::clamp((196 - b.j.height) / 40, 0.f, 1.f) : 0;
+    const float leftover = (1 - rules.control) * std::min(b.nShot * .9f, 6.f) * (1 - .2f * crouch);
     const float g = std::atan2(v.y, v.x) + (r * std::cos(ang) + leftover * .85f * b.pulls) * kDegrees,
         h = std::atan2(v.z, std::hypot(v.x, v.y)) + (r * std::sin(ang) + leftover * .35f) * kDegrees;
     const Vec3 dir{std::cos(g) * std::cos(h), std::sin(g) * std::cos(h), std::sin(h)};
@@ -430,8 +516,24 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
     if (blind && isSniper(b.gun)) b.guesses = 0;  // one is enough
     const WeaponStats& w = guns_[size_t(b.gun)];
     constexpr float kFinger = 1.3f, kSlow = 5;  // a trigger pulled for each shot is slower than the weapon; from here down there are no bursts
-    b.wait += (w.automatic ? 1 : kFinger) / w.shot.fireRate;
+    b.wait += (w.automatic ? 1 : b.radiant ? 1.06f : kFinger) / w.shot.fireRate;
     if (--b.magazine <= 0) return reload(b);
+    if (b.radiant && !blind) {
+        // Pick a burst once. Crossing a distance boundary mid-spray should not
+        // change its length. Leave room for a sidestep between deliberate taps.
+        if (b.nShot == 1) {
+            if (w.shot.fireRate < kSlow) b.duel.burst = 1;
+            else if (!w.automatic) b.duel.burst = away < 1400 ? 2 : 1;
+            else if (away >= 2200) b.duel.burst = 2;
+            else b.duel.burst = (away < 1100 ? 5 : 3) + int(rng_() % 3);
+        }
+        if (b.nShot >= b.duel.burst) {
+            b.shooting = false;
+            b.wait = std::max(b.wait, .22f + .095f * u(rng_));
+            b.side = -b.side;
+        }
+        return;
+    }
     if (w.shot.fireRate < kSlow) return;
     if (u(rng_) >= kContinuous[away < 1000 ? 0 : away <= 2000 ? 1 : 2][std::min(b.nShot, 4) - 1]) {
         // longer pause after a longer burst, also a reference measurement
@@ -458,21 +560,20 @@ void Bots::watch(Bot& b, const Vec3& eye, float dt) {
         b.motion.pitch = up;
         return;
     }
-    constexpr float kView = 55 * kDegrees;
     b.tCalled = std::max(0.f, b.tCalled - dt);
     b.tLost = b.seesPlayer ? 0 : b.tLost + dt;
     if (!rules.shootBack || b.dozes || b.tLost > 2) b.aware = false;
     else if (b.seesPlayer && std::fabs(turnTo(b.yaw, g)) < kView) b.aware = true;
     constexpr float kTurns = .35f;  // of the reaction, until the aim starts moving
     const bool turns = b.aware && b.seesPlayer && (!rules.lifelike || b.tSees >= rules.reaction * kTurns);
-    const bool alert = rules.shootBack && !b.dozes && (b.tCalled > 0 || turns);
+    const bool alert = rules.shootBack && !b.dozes && ((b.tCalled > 0 && (!b.radiant || b.seesPlayer)) || turns);
     constexpr float kLost = .4f;  // seconds until who lost the player looks where the pilot says
     const bool looksAhead = !b.aware || (rules.lifelike && b.tLost > kLost && b.guesses <= 0);
     if (b.defuses && b.faces) b.gaze = *b.faces;
     else if (b.guesses > 0) b.gaze = std::atan2(b.guess.y - from.y, b.guess.x - from.x);
     else if (alert) b.gaze = g;
     else if (b.faces && looksAhead) b.gaze = *b.faces;
-    const float most = 540 * kDegrees * dt, k = 1 - std::exp(-dt * 14);
+    const float most = 540 * kDegrees * dt, k = 1 - std::exp(-dt * (b.radiant ? 16 : 14));
     b.yaw += std::clamp(turnTo(b.yaw, b.gaze) * k, -most, most);
     const bool ahead = b.faces && (b.defuses || looksAhead);
     b.motion.pitch += ((ahead ? b.nods : b.aware && b.seesPlayer ? up : rules.lifelike ? b.motion.pitch : 0) - b.motion.pitch) * k;
@@ -603,8 +704,24 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
                 continue;
             }
         }
-        const bool looks = (step_ + n++) % 8 == 0;
+        const bool radiant = rules.radiant && rules.shootBack;
+        if (b.radiant != radiant) {
+            b.radiant = radiant;
+            b.tSees = b.angleMemory = 0;
+            b.duel = {};
+            b.shooting = false;
+        }
+        // Stagger searches. During contact recheck every step so an occluded
+        // position can never replace the last angle that was actually visible.
+        const unsigned interval = b.radiant ? (b.seesPlayer ? 1u : 2u) : 8u;
+        const bool looks = (step_ + n++) % interval == 0;
         if (looks) b.seesPlayer = m.sees(b.j.pos + Vec3{0, 0, head(b)}, eye);
+        // After cover breaks visual contact, reacquire within the field of view.
+        // Clear stale awareness before the pilot can report a sighting to its team.
+        if (b.radiant && rules.lifelike && b.aware && b.seesPlayer && b.tLost > 0) {
+            const Vec3 d = eye - b.j.pos;
+            if (std::fabs(turnTo(b.yaw, std::atan2(d.y, d.x))) >= kView) b.aware = false;
+        }
         b.ant = b.j;
         b.before = b.motion;
         suspect(b, m, player, dt);

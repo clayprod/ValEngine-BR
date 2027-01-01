@@ -4,17 +4,18 @@
 #include <shobjidl.h>
 #include <wrl/client.h>
 
-static std::filesystem::path askFile(HWND owner, bool osu) {
+static std::filesystem::path askFile(HWND owner, FilePicker::Kind kind) {
     std::filesystem::path chosen;
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return chosen;
     {
         Microsoft::WRL::ComPtr<IFileOpenDialog> dialog;
         Microsoft::WRL::ComPtr<IShellItem> item;
-        const COMDLG_FILTERSPEC types[] = {{L"Videos", L"*.mp4;*.m4v;*.mov;*.mkv;*.webm;*.avi;*.wmv"}, {L"All files", L"*.*"}};
-        const COMDLG_FILTERSPEC packages[] = {{L"osu! beatmaps", L"*.osz"}};
+        const bool image = kind == FilePicker::Kind::Image, osu = kind == FilePicker::Kind::Osu;
+        const COMDLG_FILTERSPEC types[] = {{osu ? L"osu! beatmaps" : image ? L"Images" : L"Videos", osu ? L"*.osz" : image ? L"*.png;*.jpg;*.jpeg;*.bmp" : L"*.mp4;*.m4v;*.mov;*.mkv;*.webm;*.avi;*.wmv"}, {L"All files", L"*.*"}};
         PWSTR name = nullptr;
         if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))
-            && SUCCEEDED((osu ? dialog->SetFileTypes(1, packages) : dialog->SetFileTypes(2, types))) && SUCCEEDED(dialog->SetTitle(osu ? L"Choose the song downloaded from osu!" : L"Choose the video of the song"))
+            && SUCCEEDED(dialog->SetFileTypes(image || osu ? 1 : 2, types))
+            && SUCCEEDED(dialog->SetTitle(osu ? L"Choose the song downloaded from osu!" : image ? L"Choose a Skins Range background" : L"Choose the video of the song"))
             && SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResult(&item))
             && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &name))) {
             chosen = name;
@@ -25,8 +26,8 @@ static std::filesystem::path askFile(HWND owner, bool osu) {
     return chosen;
 }
 
-void FilePicker::open(HWND owner, bool osu) {
-    if (!ui.unattended && !choice_.valid()) choice_ = std::async(std::launch::async, askFile, owner, osu);
+void FilePicker::open(HWND owner, Kind kind) {
+    if (!ui.unattended && !choice_.valid()) choice_ = std::async(std::launch::async, askFile, owner, kind);
 }
 
 std::filesystem::path FilePicker::poll() {

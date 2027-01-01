@@ -6,6 +6,8 @@
 
 inline constexpr size_t kMaxCrosshairs = 15;
 
+enum class RangeBackground { Original, Dark, White, Black, Practice, Green, Image };
+
 struct Settings {
     static constexpr MovementSettings mov{};  // game values, not editable
     // same as in the game: see degreesPerCount. adsSens and scopeSens multiply the sensitivity while aiming
@@ -41,7 +43,10 @@ struct Settings {
     float narration = 1;  // the announcer and the agents speak
     float killBanner = 1, skull = 1;
     float botsGun = 13;  // see BotGun; -1: each one with any of them
-    float botsRank = 3;  // see kRanks
+    float botsRank = 8;  // Radiant, see kRanks
+    float rangeInfiniteAmmo = 1;  // Skins Range only: keep the magazine full
+    float rangeBackground = float(RangeBackground::Practice);
+    std::string rangeImage;  // path chosen in the range, in UTF-8
     float drillAmmo = 1;  // in drills: 0 the magazine never empties, 1 only the reserve, 2 as in a match
     float arenaBots = 4, arenaFar = 27;  // alive at the same time; meters from the center where the farthest ones appear
     float arenaShoot = 0, arenaComes = 1, arenaTricks = 1;  // shoot back; run to the center; jump and crouch

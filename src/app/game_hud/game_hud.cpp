@@ -185,6 +185,7 @@ void GameHud::drawInventory(const std::array<Item, 3>& items, int inHand) {
     const float t = float(now_ - inventorySince_), alpha = along({{0, 1}, {3.135f, 1}, {4.092f, 0}}, t);
     if (alpha <= 0) return;
     float y = 910 - 3 * 84;
+    if (brightBackground) art.gradient({art.width() - 360, y}, {360, 252}, {.009f, .016f, .024f, .82f * alpha}, false);
     for (int k = 2; k >= 0; k--, y += 84) {
         // from top to bottom: knife, secondary and primary
         const Item& item = items[size_t(k)];

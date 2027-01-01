@@ -235,12 +235,12 @@ void cameraMatrix(const Camera& cam, float aspect, float m[16]) {
     std::memcpy(m, v, sizeof v);
 }
 
-bool Renderer::targets() {
+bool Renderer::targets(const float* background) {
     if (!rtv_) return false;
     noHalo_ = false;
     ID3D11ShaderResourceView* nothing = nullptr;
     ctx_->PSSetShaderResources(0, 1, &nothing);
-    ctx_->ClearRenderTargetView(rtv_.Get(), sky);
+    ctx_->ClearRenderTargetView(rtv_.Get(), background ? background : sky);
     clearDepth();
     ctx_->OMSetRenderTargets(1, rtv_.GetAddressOf(), dsv_.Get());
     const CD3D11_VIEWPORT vp(0.f, 0.f, float(w_), float(h_));

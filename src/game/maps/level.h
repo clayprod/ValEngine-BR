@@ -62,6 +62,7 @@ struct Level {
 
 // Picks the built-in room for the request. A .map file starts from the training room, which stays in use if the file fails.
 void buildLevel(Level& level, const std::wstring& request);
+void setRoomGeometry(Level& level, bool alpine);
 // Reads the .map file. The drawing data (textures, meshes, pieces) can be dropped once the scene has it.
 bool loadLevelFile(Level& level, std::string& error);
 void startFromMap(Level& level);  // the player spawns at the first spawn point of the map

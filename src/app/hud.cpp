@@ -8,6 +8,19 @@
 
 namespace {
     ImVec2 screenSize() { return ImGui::GetIO().DisplaySize; }
+
+    // Keep the solid color everywhere except under the HUD. Both strips follow the HUD scale.
+    void hudBacking(bool infinite) {
+        const auto size = screenSize();
+        const float u = size.y / 1080, center = size.x / 2;
+        const auto strip = [&](float left, float right, float y, float height, float inset) {
+            const ImVec2 points[] = {{center + left*u, y}, {center + right*u, y},
+                {center + (right-inset)*u, y + height*u}, {center + (left+inset)*u, y + height*u}};
+            ImGui::GetBackgroundDrawList()->AddConvexPolyFilled(points, 4, IM_COL32(16, 25, 34, 160));
+        };
+        strip(-599, 599, 0, 88, 46);
+        strip(-442, infinite ? 237.f : 442.f, size.y - 113*u, 113, -38);
+    }
 }
 
 void App::drawHud() {
@@ -34,6 +47,9 @@ void App::drawHud() {
     if (rhythm) rhythm->drawHud(dpi);
     if (gameHud.art.ready()) {
         gameHud.begin(screenSize(), time);
+        const auto bg = RangeBackground(int(settings.rangeBackground));
+        gameHud.brightBackground = level.isSkinsRange && (bg == RangeBackground::White || bg == RangeBackground::Image || bg == RangeBackground::Practice);
+        if (gameHud.brightBackground) hudBacking(mode->endlessMagazine(settings));
         if (const float dark = darkness(); dark > 0) gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, {0, 0, 0, dark});
         if (!rhythm) hudGame();
         arena ? hudArena() : hudTop();

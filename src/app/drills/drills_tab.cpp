@@ -1,6 +1,7 @@
 // The drills made in the editor: their list in the menu, going in and out of one, and the frame of the editor.
 #include "app/app.h"
 #include "game/drills/drill_code.h"
+#include "game/drills/practice.h"
 #include "game/modes/ranks.h"
 #include <algorithm>
 #include <cstdio>
@@ -41,25 +42,32 @@ void App::changeMatch(const DrillPlan* plan) {
 
 void App::playDrill(const std::filesystem::path& file) {
     DrillPlan plan;
-    if (!loadPlan(plan, file)) return;
+    if (!readPlayable(plan, file) || plan.map != textOf(level.name)) return;
     drillFile = file;
     editor.reset();
     if (plan.defense) drill = std::make_unique<DefenseDrill>(plan, level.world(), ways.valid() ? ways.get() : nullptr);
     else drill = std::make_unique<AttackDrill>(plan, level.world(), ways.valid() ? ways.get() : nullptr);
     changeMatch(&plan);
+    subpage[MatchPage] = plan.defense ? 1 : 0;
     chatDrill();
     ui.menuOpen = ui.shopOpen = false;
 }
 
 void App::editDrill(const std::filesystem::path& file) {
     DrillPlan plan;
-    if (!loadPlan(plan, file)) return;
+    if (!readPlayable(plan, file) || plan.map != textOf(level.name)) return;
+    auto editable = file;
+    if (practiceFor(file)) {
+        editable = newDrillFile(drillsFolder());
+        plan.title += " (copy)";
+        if (!savePlan(plan, editable)) return tellOfDrills("Could not save an editable copy.");
+    }
     const Vec3 eye = camera.eye;
     const float side = yaw, up = pitch;
-    drillFile = file;
+    drillFile = editable;
     bots.pilot = nullptr;
     drill.reset();
-    editor = std::make_unique<DrillEditor>(plan, file);
+    editor = std::make_unique<DrillEditor>(plan, editable);
     changeMatch(&plan);
     // stays where the player was looking from
     editor->eye = test.hasCamera ? test.camera.eye : eye;
@@ -85,7 +93,7 @@ void App::newDrill(bool defense) {
 
 void App::shareDrill(const std::filesystem::path& file) {
     DrillPlan plan;
-    if (!loadPlan(plan, file)) return tellOfDrills("Could not read this drill.");
+    if (!readPlayable(plan, file)) return tellOfDrills("Could not read this drill.");
     if (plan.spots.empty()) return tellOfDrills("Mark where the bots may be before sharing it.");
     ImGui::SetClipboardText(writeDrillCode(plan).c_str());
     drillShared = file;
@@ -234,7 +242,14 @@ void App::planRows() {
 
 const std::vector<SavedDrill>& App::drillsOf(const std::string& map) {
     DrillList& list = drillLists[map];
-    if (time - list.read > 1 || list.read == 0) list = {savedDrills(drillsFolder(), map), time};
+    if (time - list.read > 1 || list.read == 0) {
+        list = {savedDrills(drillsFolder(), map), time};
+        for (const Practice& item : practices())
+            if (item.plan.map == map) list.drills.push_back(item.summary());
+        std::stable_sort(list.drills.begin(), list.drills.end(), [](const auto& a, const auto& b) {
+            return comesBefore(a.site, b.site);
+        });
+    }
     return list.drills;
 }
 
@@ -257,7 +272,7 @@ void App::drillsPage() {
         return planRows();
     }
     if (drill) {
-        if (kit.side("EDIT THIS DRILL")) return editDrill(drillFile);
+        if (kit.side(practiceFor(drillFile) ? "EDIT A COPY" : "EDIT THIS DRILL")) return editDrill(drillFile);
         if (kit.side("COPY DRILL CODE")) shareDrill(drillFile);
         if (kit.side("LEAVE THE DRILL")) {
             leaveDrill();
@@ -289,7 +304,8 @@ void App::drillList(bool defense) {
         any = true;
         ImGui::PushID(textOf(d.file.filename()).c_str());
         const std::string detail = std::to_string(d.spots) + (defense ? " path" : " place") + (d.spots == 1 ? "" : "s");
-        const int button = kit.actions(d.name, detail, {"PLAY", "EDIT", "SHARE", "DELETE"}, d.spots ? 0 : 5);
+        const int button = practiceFor(d.file) ? kit.actions(d.name, detail, {"PLAY", "EDIT COPY", "SHARE"})
+            : kit.actions(d.name, detail, {"PLAY", "EDIT", "SHARE", "DELETE"}, d.spots ? 0 : 5);
         if (button == 0) plays = d.file;
         else if (button == 1) edits = d.file;
         else if (button == 2) shareDrill(d.file);

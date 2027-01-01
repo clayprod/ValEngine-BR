@@ -291,7 +291,10 @@ void App::connectImpacts() {
         return crossWalls(world, from, dir, range, impacts.walls(), impacts.force(gunName(gun)));
     };
     weapon.onImpact = [this](const Bullet& b, const Touch& touch) {
-        impacts.wall(b.from, b.dir, touch, weapon.name(), weapon.skinColor(), weapon.skinEffects());
+        if (level.isSkinsRange && settings.rangeBackground == float(RangeBackground::Practice) && touch.kind != Touch::Exit)
+            rangeBackdrop.hit(b.from + b.dir * touch.dist, time);
+        if (!level.isSkinsRange || settings.rangeBackground == 0 || settings.rangeBackground == float(RangeBackground::Practice))
+            impacts.wall(b.from, b.dir, touch, weapon.name(), weapon.skinColor(), weapon.skinEffects());
         if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, touch.dist, 0);
         if (test.on) bulletLog += describe(b, touch);
     };

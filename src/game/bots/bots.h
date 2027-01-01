@@ -35,6 +35,7 @@ struct BotRules {
     bool lifelike = false;  // drills: gets ready while it still moves, and shoots sooner and closer when its aim was already there
     float corpse = 2.5f;  // seconds a dead one stays on the ground
     std::vector<BotGun> guns{BotGun::Vandal};  // each one that appears rolls one of these; a pilot may give another
+    bool radiant = false;  // fast angle holds, short bursts and coordinated peeks
 };
 
 // Points of the map where one can stand, found from the player's spawn.
@@ -71,6 +72,16 @@ struct Bot {
     bool defuses = false;  // the spike, with the device in its hands
     float nods = 0;  // while it looks where the pilot says, how far up or down
     float ready = 1;  // lifelike: times the reaction, by how far off the aim was when it saw the player
+    bool radiant = false;  // current skill, also available to the drill pilot
+    float angleMemory = 0;  // time left expecting a repeat peek after visual contact
+    struct {
+        Vec3 tracked;  // last visible aim point, smoothed while following a moving opponent
+        float motion = 0;  // recent running speed as a fraction of a full swing
+        float difficulty = 0;  // how far off or how fast the bot was at first contact
+        float steady = 0;  // uninterrupted time on angle with the feet planted
+        float correction = 0;  // time before it can adjust the opening aim
+        int burst = 0;  // intended number of rounds, chosen on the first shot
+    } duel;
     bool dissolves = false;  // killed by the explosion of the spike
     std::optional<float> faces;  // looks there and not at the player; one that has to notice the player looks there again after losing it
     float reaction = 0, accuracy = 1;  // with a sniper rifle: seconds until the shot, and how many of them hit
@@ -172,6 +183,7 @@ private:
     void lie(Bot& b, const World& m) const;
     void dress(Bot& b);
     void aim(Bot& b, const World& m, const Player& player, float dt);
+    bool lineUp(Bot& b, const Vec3& from, const Vec3& eye, float dt);
     void snipe(Bot& b, const World& m, const Player& player, float dt);
     bool reaches(const World& m, const Vec3& from, const Vec3& dir, float away, BotGun gun) const;
     Vec3 exposed(const World& m, const Vec3& from, const Player& player, BotGun gun) const;

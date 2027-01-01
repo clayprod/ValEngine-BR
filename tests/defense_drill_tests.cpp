@@ -60,6 +60,7 @@ struct Match {
             bots.rules = rules;
             drill.confine(player);
             bots.step(m, player, mov);
+            if (shots == 0 && !bots.shots.empty()) opener = bots.shots.front();
             shots += int(bots.shots.size());
             bots.shots.clear();
             int now = 0;
@@ -84,6 +85,7 @@ struct Match {
             if (b.alive) return &b;
         return nullptr;
     }
+    BotShot opener;
     int shots = 0, most = 0;
     float highest = 0;
 };
@@ -109,6 +111,137 @@ int main() {
         p.spots.push_back(s);
     }
 
+    // First contact while clearing a corner. Count the time to brake, line up and fire.
+    {
+        DrillPlan one = p;
+        one.spots.resize(1);
+        one.atOnce = 1;
+        constexpr int rounds = 96;
+        int fast = 0, running = 0, heads = 0, hits = 0, fired = 0;
+        float first = 0;
+        for (int seed = 1; seed <= rounds; ++seed) {
+            Match g(one, m, seed);
+            applyRank(g.rules, kRadiant);
+            int contact = -1;
+            for (int tick = 0; tick < 128 * 8; ++tick) {
+                g.run(kStep);
+                const Bot* b = g.first();
+                if (!b) continue;
+                if (contact < 0 && b->aware && b->seesPlayer) contact = tick;
+                if (g.shots) {
+                    ++fired;
+                    first += (tick - contact) * kStep;
+                    fast += contact < 0 || (tick - contact) * kStep < .21f;
+                    hits += g.opener.damage > 0;
+                    heads += g.opener.damage > 0 && g.opener.region == Head;
+                    running += horizontalSpeed(b->ant) > 60 || !b->ant.onGround;
+                    break;
+                }
+            }
+        }
+        std::printf("Corner: %.3f s, %d/%d first hits, %d heads\n", first / rounds, hits, fired, heads);
+        verifies("takes the duel after clearing cover", float(fired), rounds, rounds);
+        verifies("time for braking and aiming after a swing", first / rounds, .245f, .32f);
+        verifies("no snap shots out of cover", float(fast), 0, 0);
+        verifies("can miss when swinging", float(hits) / rounds, .52f, .80f);
+        verifies("first headshot when swinging", float(heads) / rounds, .27f, .43f);
+        verifies("never fires the rifle while sprinting or airborne", float(running), 0, 0);
+    }
+    {
+        // React to an ally falling at a nearby corner, with no view of the player.
+        Awareness team(m, *waysOf(p, m));
+        team.clear();
+        team.death({700, -380, 0});
+        int trades = 0, early = 0;
+        constexpr int trials = 80;
+        for (unsigned seed = 1; seed <= trials; ++seed) {
+            std::mt19937 rng(seed);
+            Bot b;
+            b.j.onGround = b.radiant = true;
+            b.j.pos = {0, -350, 0};
+            Instincts senses;
+            senses.begin(rng);
+            Reaction reaction;
+            for (int t = 0; t < 28; ++t) {
+                senses.watch(b, team, b.j.pos + Vec3{0,0,165}, 0, 0, true);
+                reaction.step(b, team, senses, true, b.j.pos, kStep, rng);
+                if (reaction.does() == Reaction::Goes) {
+                    early += t < 7;
+                    ++trades;
+                    break;
+                }
+            }
+        }
+        verifies("usually swings to trade a nearby teammate", float(trades) / trials, .64f, .98f);
+        verifies("trade requires time to respond", float(early), 0, 0);
+    }
+    // Real movement steps, with the player kept alive to see the end of the burst.
+    {
+        constexpr int rounds = 60;
+        struct Counts { int ducks=0, rises=0, moves=0, movingShots=0, shortBurst=0, longBurst=0; };
+        const auto sample = [&](float distance, BotGun gun, const World& room, std::shared_ptr<const Ways> paths) {
+            DrillPlan one = p;
+            one.atOnce = 1;
+            one.start = {-distance,-2800,1};
+            DrillSpot s;
+            s.pos = {0,-2800,1};
+            s.yaw = kHalf;
+            s.gun = int(gun);
+            one.spots = {s};
+            Counts count;
+            for (int seed = 1; seed <= rounds; ++seed) {
+                Match g(one, room, seed, paths);
+                applyRank(g.rules, kRadiant);
+                g.run(Drill::kCountdown);
+                bool down = false, moves = false, up = false;
+                int first = -1, burst = 0;
+                for (int t = 0; t < 128 * 2; ++t) {
+                    const int shots = g.shots;
+                    g.run(kStep);
+                    const Bot* b = g.first();
+                    if (!b) continue;
+                    if (g.shots != shots) {
+                        if (first < 0) first = t;
+                        count.movingShots += horizontalSpeed(b->ant) > 60 || !b->ant.onGround;
+                        if (!burst && !b->shooting) burst = b->nShot;
+                    }
+                    if (first >= 0 && t - first < 72 && b->j.height <= 157) down = true;
+                    if (down && b->j.height >= 195) up = true;
+                    if (std::fabs(b->j.pos.y - s.pos.y) > 18) moves = true;
+                }
+                count.ducks += down;
+                count.rises += up;
+                count.moves += moves;
+                count.shortBurst += burst > 0 && burst <= 3;
+                count.longBurst += burst >= 5;
+            }
+            std::printf("Movement %.0f m %s: %d crouches, %d rises, %d sidesteps, %d short, %d long\n",
+                distance/100, gunName(gun), count.ducks, count.rises, count.moves, count.shortBurst, count.longBurst);
+            verifies("brakes before firing after a sidestep", float(count.movingShots), 0, 0);
+            return count;
+        };
+        auto paths = waysOf(p, m);
+        const auto near = sample(850,BotGun::Vandal,m,paths);
+        const auto mid = sample(1650,BotGun::Vandal,m,paths);
+        const auto far = sample(2900,BotGun::Vandal,m,paths);
+        verifies("crouches in some close sprays", float(near.ducks), 24, 50);
+        verifies("mixes stances at mid range", float(mid.ducks), 12, 35);
+        verifies("gets up again", float(near.rises + mid.rises), float(near.ducks + mid.ducks), float(near.ducks + mid.ducks));
+        verifies("varies burst lengths at mid range", float(mid.shortBurst), 8, 34);
+        verifies("occasionally commits to a longer spray", float(mid.longBurst), 8, 34);
+        verifies("taps standing at distance", float(far.ducks), 0, 0);
+        verifies("sidesteps between long range bursts", float(far.moves), 52, rounds);
+        const auto scoped = sample(850,BotGun::Operator,m,paths);
+        verifies("no crouch spray with a sniper rifle", float(scoped.ducks), 0, 0);
+        World ledge;
+        ledge.add({{-3500,-3500,-40},{1000,-2200,0}});
+        ledge.add({{-200,-3200,0},{-135,-2450,149}});
+        ledge.prepare();
+        auto lane = std::make_shared<Ways>();
+        lane->find(ledge,{{0,-2800,1}});
+        const auto high = sample(850,BotGun::Vandal,ledge,lane);
+        verifies("keeps the sightline over low cover", float(high.ducks), 0, 0);
+    }
     const auto file = std::filesystem::temp_directory_path() / "val_defense_drill_test.drill";
     DrillPlan q;
     p.spots[1].way = OpenWay::Walk;

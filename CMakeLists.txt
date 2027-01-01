@@ -34,9 +34,11 @@ add_library(val_rules STATIC
   src/game/drills/defense_drill.cpp
   src/game/drills/drill_code.cpp
   src/game/drills/drill_plan.cpp
+  src/game/drills/practice.cpp
   src/game/drills/instincts.cpp
   src/game/drills/spike_routes.cpp
   src/game/drills/walker.cpp
+  src/game/maps/alpine_range.cpp
   src/game/maps/map_parts.cpp
   src/game/maps/ways.cpp
   src/game/modes/arena.cpp
@@ -130,6 +132,7 @@ add_executable(ValEngine WIN32
   src/app/drills/drill_editor.cpp
   src/app/drills/drill_editor_view.cpp
   src/app/drills/drills_tab.cpp
+  src/app/drills/practice_menu.cpp
   src/app/file_picker.cpp
   src/app/game_hud/abilities_hud.cpp
   src/app/game_hud/chat_hud.cpp
@@ -156,6 +159,7 @@ add_executable(ValEngine WIN32
   src/app/main.cpp
   src/app/narration.cpp
   src/app/options.cpp
+  src/app/range_background.cpp
   src/app/refresher.cpp
   src/app/rhythm/hit_sounds.cpp
   src/app/rhythm/osu_import.cpp
@@ -169,7 +173,7 @@ add_executable(ValEngine WIN32
   src/app/updates.cpp
   src/app/window.cpp
   src/app/app.rc)
-target_link_libraries(ValEngine PRIVATE val_game val_update val_install imgui winmm)
+target_link_libraries(ValEngine PRIVATE val_game val_update val_install imgui winmm windowscodecs)
 
 # What the player opens, next to the folder of the game.
 add_executable(launcher WIN32 src/launcher/main.cpp src/app/app.rc)
@@ -186,6 +190,10 @@ foreach(name abilities chat movement ropes teleporters recoil bots crosshair rhy
   add_test(NAME ${name} COMMAND ${name}_tests)
   target_link_options(${name}_tests PRIVATE /STACK:8388608)  # they keep whole matches in main
 endforeach()
+add_executable(practice_tests tests/practice_tests.cpp)
+target_link_libraries(practice_tests PRIVATE val_engine)
+target_link_options(practice_tests PRIVATE /STACK:8388608)
+add_test(NAME practice COMMAND practice_tests)
 add_executable(kill_banner_tests tests/kill_banner_tests.cpp)
 target_link_libraries(kill_banner_tests PRIVATE val_game)
 add_test(NAME kill_banner COMMAND kill_banner_tests ${CMAKE_BINARY_DIR}/data/banners -)

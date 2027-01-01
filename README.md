@@ -37,17 +37,24 @@ Depois de um patch do VALORANT, se aparecer que os arquivos não puderam ser lid
 - bots parados nos drills de pre-aim, e sorteio das posições pela frequência com que são usadas
 - modo Arena, com bots que andam, pulam, agacham e renascem
 - cordas, tirolesas e os portais da Bind
-- Rhythm com pontuação no estilo do osu!, e `tools/osu_to_beatmap.py`, que converte mapas do osu!
+- Rhythm com pontuação no estilo do osu!, cinco níveis por música e importação direta de mapas do osu!
+- 96 treinos prontos da Ascent em sequência (Play, Drills), bots Radiant mais naturais e novos fundos do Skins Range, de luucabg
+- troca de arma pela roda do mouse, de Axikop
+- correções de mxziino, clock e cyruswastaken: zonas de queda inclinadas, intervalo entre bots na defesa, abrir direto num drill com `--drill`
 - a mesma tecla para interagir e defusar, e importação de qualquer código de mira
 
 ## Músicas do Rhythm
 
-Nenhuma música vem junto. No menu dá para criar uma a partir de qualquer MP4, ou copiar pastas de músicas para `beatmaps`, na pasta da instalação.
+Nenhuma música vem junto, porque são obras de outros artistas. Baixe um mapa no site do osu! (arquivo `.osz`) e, no Rhythm, use **IMPORT FROM OSU!**, ou solte o arquivo em `beatmaps`, na pasta da instalação. Saem cinco níveis, de easy a extreme.
+
+A arma tem o recuo e a dispersão do jogo. Para tiro sempre na mira, desligue *Recoil and Spread* nas opções do modo.
+
+No menu também dá para criar uma a partir de qualquer MP4, ou copiar pastas de músicas para `beatmaps`, na pasta da instalação.
 
 ## Publicar uma versão
 
 1. Suba o número em `VERSION` (o último é sempre maior que o anterior) e faça o commit.
-2. `git tag v1.17.01` e `git push origin main v1.17.01`. O GitHub compila, testa, monta o instalador e publica.
+2. `git tag v1.17.02` e `git push origin main v1.17.02`. O GitHub compila, testa, monta o instalador e publica.
 
 Num patch do VALORANT, troque antes o segredo `VAL_AES_KEY` e a variável `VAL_GAME` (por exemplo `13.11`) em Settings, Secrets and variables, Actions.
 

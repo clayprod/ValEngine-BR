@@ -43,7 +43,7 @@ public:
     float windowHeight() const { return float(windowH_); }
     bool isStretched() const { return screenW_ != windowW_ || screenH_ != windowH_; }
     void draw(const std::vector<Block>& blocks, const Camera& cam, const Light& light);
-    bool targets();  // clears and binds the work image, in linear light
+    bool targets(const float* background = nullptr);  // clears and binds the work image, in linear light
     enum class Finish { Game, Raw, Soft };  // tone curve: of the game, none (studies) or the long one of the rhythm mode
     // the tone curve and copy to the window; after this, only the interface
     void close(float exposure, Finish finish = Finish::Game, float glow = 0);

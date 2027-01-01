@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "game/drills/practice.h"
 #include "app/hud_style.h"
 #include "engine/render/shader.h"
 #include <algorithm>
@@ -72,9 +73,12 @@ int App::run(HINSTANCE instance) {
     kit.say = [this](MenuKit::Cue cue) { say(cue); };
     pictures.init(renderer.dev(), dataFolder / L"icons");
     if (rhythm || level.isMenu) ui.menuOpen = true;  // to pick a song, or where to go
+    loadRoutine();
+    if (level.isMenu && std::exchange(program.showPractice, false)) subpage[MatchPage] = 2;
     backToStart();
     if (!level.isMenu) startBots();
     if (test.on) testSettings();
+    if (level.isSkinsRange && settings.rangeBackground == float(RangeBackground::Practice)) setRoomGeometry(level, true);
     restartBots();
     startReaders();
     connectCombat();
@@ -82,12 +86,12 @@ int App::run(HINSTANCE instance) {
     startClock();
     startChat();
     if (test.on && !test.drill.empty()) {
-        const auto file = drillsFolder() / (test.drill + ".drill");
+        const auto file = practiceFor(test.drill) ? std::filesystem::path(test.drill) : drillsFolder() / (test.drill + ".drill");
         placeCamera();
         test.editor ? editDrill(file) : playDrill(file);
         startClock();
     }
-    if (!options.drill.empty() && level.hasMap) {
+    if (!options.drill.empty() && takesDrills()) {
         placeCamera();
         playDrill(options.drill);
         startClock();
@@ -280,6 +284,7 @@ void App::beginInterface() {
 bool App::frame() {
     limiter.waitFor(ui.menuOpen ? settings.menuFps : settings.gameFps);
     frameStart = now();
+    const bool menuBeforeInput = test.on ? test.menu : ui.menuOpen;
     MSG m;
     while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
         TranslateMessage(&m);
@@ -288,11 +293,22 @@ bool App::frame() {
     if (test.on) {
         ui.menuOpen = test.menu;
         ui.shopOpen = test.shop;
+        testEscape();
+    }
+    // Only an unclaimed Esc closes the menu in windowProc. Keep the match paused
+    // while backing out of a weapon or agent, including during the tab animation.
+    if (menuBeforeInput && !ui.menuOpen && inCollectionDetail()) {
+        shelf = {};
+        ui.menuOpen = true;
     }
     // the main menu never closes: Esc goes back to its first page
     if (level.isMenu && !ui.menuOpen) {
         ui.menuOpen = true;
         page = MatchPage;
+    }
+    if (test.on && testEscapeDown) {
+        test.menu = ui.menuOpen;
+        test.shop = ui.shopOpen;
     }
     showScreen();
     advanceClock();

@@ -31,6 +31,10 @@ struct Program {
     };
     std::wstring map;  // the one chosen in the main menu
     bool defense = false;  // and the side of its drills
+    // Presets are indices into practices(). The session survives returning to Play.
+    bool showPractice = false, routineRead = false;
+    int siteFilter = 0, skillFilter = 0, sideFilter = 0;
+    std::vector<int> routine;
     // The sounds of the menus: the click that opens a place is heard to its end while the place opens.
     std::vector<SoundEvent> menuSounds;
     Sound menuSound;

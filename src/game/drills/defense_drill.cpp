@@ -190,7 +190,12 @@ void DefenseDrill::prepare(size_t which, Bot& b, float dt) {
     }
     const bool sees = b.fights();
     a.lost = sees ? 0 : a.lost + dt;
-    if (sees) a.swings -= dt;
+    if (sees) {
+        // Brake on contact. Keep a little width on a planned wide swing, but finish
+        // decelerating in time for the opening burst.
+        if (b.radiant) a.swings = std::min(a.swings, .055f);
+        a.swings -= dt;
+    }
     if (a.lost > .5f) a.instincts.calm();
     if (!ended()) react(a, b, dt);
     // it stops to shoot, and walks on once the player is out of sight

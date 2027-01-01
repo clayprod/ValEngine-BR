@@ -11,6 +11,7 @@
 class GameHud {
 public:
     HudArt art;
+    bool brightBackground = false;  // backing for white labels and icons
 
     struct Fighter {
         std::string name, face;  // face: file of the agent

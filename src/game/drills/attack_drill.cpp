@@ -431,14 +431,15 @@ void AttackDrill::prepare(size_t which, Bot& b, float dt) {
             a.called = std::fabs(std::remainder(std::atan2(d.y, d.x) - s.yaw, 6.2831853f)) < kView && world_->sees(from, eye_);
         }
         const bool ready = !a.covers || b.wait < .2f;
+        if (a.called && b.radiant) a.delay = std::min(a.delay, .17f);
         if (a.called && ready && (a.delay -= dt) <= 0) {
             o.go(Opener::Opening);
             a.covers = false;
             // the ones next to it may come out together
             for (Actor& q : actors_)
-                if (&q != &a && !q.called && flat(plan_.spots[q.spot].pos, s.pos) < 600 && rng_() % 100 < 60) {
+                if (&q != &a && !q.called && flat(plan_.spots[q.spot].pos, s.pos) < 600 && rng_() % 100 < (b.radiant ? 84u : 60u)) {
                     q.called = true;
-                    q.delay = between(.03f, .35f);
+                    q.delay = between(.03f, b.radiant ? .14f : .35f);
                 }
         }
     } else if (fights && a.shows > 0 && o.state == Opener::Opening) {
@@ -449,6 +450,10 @@ void AttackDrill::prepare(size_t which, Bot& b, float dt) {
             a.covers = a.called = true;
             a.delay = between(.15f, .55f);
         }
+    } else if (b.radiant && o.state == Opener::Opening && b.seesPlayer && b.aware && b.j.onGround
+        && b.tSees >= .045f && (s.way == OpenWay::Run || s.way == OpenWay::Walk)) {
+        // Clear the corner, then plant the feet instead of running past the duel.
+        o.go(Opener::Out);
     } else if (fights && o.state == Opener::Out && s.way != OpenWay::Crouch && b.wait > kLongWait) {
         o.go(Opener::Returning);
         a.covers = a.called = true;

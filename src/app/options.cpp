@@ -42,6 +42,8 @@ namespace {
         }
         t.action = names::fromEnglish(env("VAL_ACTION"));
         t.weapon = env("VAL_WEAPON");
+        t.rangeBackground = int(number("VAL_RANGE_BACKGROUND"));
+        t.rangeImage = env("VAL_RANGE_IMAGE");
         t.swapTo = env("VAL_SWAP");
         t.skin = env("VAL_SKIN");
         t.hasPieces = sscanf_s(env("VAL_PIECES").c_str(), "%u %u", &t.grip, &t.side) == 2;

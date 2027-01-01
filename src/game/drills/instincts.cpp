@@ -88,14 +88,14 @@ void Instincts::watch(Bot& b, const Awareness& mind, const Vec3& eyes, float yaw
         const Vec3 d = news->at - eyes;
         const bool hears = away(d) < news->reach && std::fabs(d.z) < kFloor;
         // one of the steps after the other does not make it start over
-        if (pending_ == knows_) turnsIn_ = hears ? slow_ : slow_ + kTold;
+        if (pending_ == knows_) turnsIn_ = (hears ? slow_ : slow_ + kTold) * (b.radiant ? .40f : 1.f);
         pending_ = news->number;
     }
     if (news && pending_ != knows_ && (turnsIn_ -= kStep) <= 0) {
         knows_ = pending_;
         const float far = away(news->at - eyes);
         const bool ahead = std::fabs(std::remainder(std::atan2(news->at.y - eyes.y, news->at.x - eyes.x) - yaw, 6.2831853f)) < kView;
-        if (far < kFar && (keen_ || ahead || far < kClose || (news->kind != Awareness::Steps && news->kind != Awareness::Seen))) {
+        if (far < kFar && (b.radiant || keen_ || ahead || far < kClose || (news->kind != Awareness::Steps && news->kind != Awareness::Seen))) {
             noticed_ = news->kind;
             place_ = mind.expected();
             step_ = 15;
@@ -130,7 +130,7 @@ void Reaction::step(const Bot& b, const Awareness& mind, Instincts& instincts, b
         if (does_ == Holds) left_ = std::max(left_, .8f);
         return;
     }
-    if (sawIt_ && (lost_ += dt) > kLosesIt) sawIt_ = false, news = Awareness::Seen;
+    if (sawIt_ && (lost_ += dt) > (b.radiant ? .21f : kLosesIt)) sawIt_ = false, news = Awareness::Seen;
     if (does_ == Holds && (left_ -= dt) <= 0) {
         does_ = Nothing;
         if (away_ && home) {
@@ -144,7 +144,14 @@ void Reaction::step(const Bot& b, const Awareness& mind, Instincts& instincts, b
     // of each 100, by kind of news: how many go for it, and how many wait for them where they are
     struct Share { int goes, holds; };
     constexpr Share kShares[] = {{8, 40}, {12, 45}, {0, 0}, {32, 40}, {50, 32}};
-    const Share share = kShares[*news];
+    Share share = kShares[*news];
+    if (b.radiant) {
+        // Stay near the angle on a sound. A teammate dying close by calls for a trade.
+        const auto* report = mind.news();
+        if (*news == Awareness::Death && report && ::away(report->ally - b.j.pos) < 1500) share = {82, 16};
+        else if (*news == Awareness::Seen) share = {42, 52};
+        else if (*news == Awareness::Shot || *news == Awareness::Steps) share = {15, 70};
+    }
     const int place = mind.expected(instincts.place()), roll = int(rng() % 100);
     if (place < 0) return;
     if (leaves && roll < share.goes) {
@@ -171,21 +178,50 @@ Command Instincts::fight(const Bot& b, const World& world, bool crouched, float 
     Command c;
     c.yaw = b.yaw;
     if (!began_) began_ = true, from_ = b.j.pos, since_ = 0;
-    c.crouch = crouched || (ducks_ && b.shooting && b.nShot > 1);
-    if (crouched || b.shooting || b.nShot == 0 || b.wait < kStops) return c;
+    c.crouch = crouched;
+    if (!b.radiant) c.crouch |= ducks_ && b.shooting && b.nShot > 1;
+    else if (!crouched && b.seesPlayer && b.j.onGround && !isSniper(b.gun)) {
+        const float now = b.motion.time;
+        // Drop in the first two shots of a committed spray, earlier when tagged.
+        // The crouch takes 275 ms, so hold it long enough to finish the motion.
+        if (now >= canDuckAt_ && b.tFlash == 0 && b.shooting && b.duel.burst >= 3) {
+            const bool close = away(b.duel.tracked - b.j.pos) < 1100;
+            const bool tagged = b.motion.hit < .24f;
+            const bool commit = b.duel.burst >= (close ? 6 : 5);
+            const int start = close && !ducks_ && !tagged ? 2 : 1;
+            if (b.nShot == start && (commit || tagged || (ducks_ && b.duel.burst == 4))) {
+                const Vec3 low = b.j.pos + Vec3{0, 0, 115};
+                if (world.sees(low, b.duel.tracked)) {
+                    duckUntil_ = now + (close ? .50f : .39f);
+                    canDuckAt_ = duckUntil_ + 1.1f;
+                }
+            }
+        }
+        c.crouch = now < duckUntil_;
+    }
+    if (crouched || (b.radiant && c.crouch) || b.shooting || b.nShot == 0 || b.wait < kStops) return c;
     since_ += dt;
     const Vec3 right{-std::sin(b.yaw), std::cos(b.yaw), 0}, d = b.j.pos - from_;
     const float off = d.x * right.x + d.y * right.y;
-    if (since_ > every_ || off * side_ > kRoom) {
+    const bool reset = b.radiant && b.tFlash == 0;
+    if (since_ > every_ || off * side_ > kRoom || (reset && off * side_ > 25)) {
         if (off * side_ > 0) side_ = -side_;
         since_ = 0;
     }
-    if (++step_ % 8 == 0 || since_ == 0) {
+    const bool reloading = b.radiant && b.tReload < dt && b.seesPlayer;
+    if (++step_ % 8 == 0 || since_ == 0 || reloading || reset) {
         const auto open = [&](float side) {
             const Vec3 p = b.j.pos + right * (side * kAhead), low{0, 0, 40}, chest{0, 0, 100};
             return !world.raycast(b.j.pos + chest, p + chest, true).found && !world.raycast(b.j.pos + low, p + low, true).found
                 && world.raycast(p + low, p - low, true).found;
         };
+        if (reloading) {
+            const auto sheltered = [&](float side) {
+                const Vec3 eyes = b.j.pos + right * (side * kAhead) + Vec3{0,0,kEyes};
+                return open(side) && !world.sees(eyes, b.guess + Vec3{0,0,kEyes});
+            };
+            if (!sheltered(side_) && sheltered(-side_)) side_ = -side_;
+        }
         blocked_ = !open(side_);
         if (blocked_ && open(-side_)) side_ = -side_, since_ = 0, blocked_ = false;
     }

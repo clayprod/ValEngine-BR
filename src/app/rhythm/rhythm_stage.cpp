@@ -431,7 +431,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     // files put in the folder by hand show up by themselves
     if (ImGui::GetTime() - listedAt_ > 2 && !ImGui::IsAnyItemActive()) listSongs();
     if (kit.side("NEW SONG FROM A VIDEO")) picker_.open(window_);
-    if (kit.side("IMPORT FROM OSU!")) picker_.open(window_, true);
+    if (kit.side("IMPORT FROM OSU!")) picker_.open(window_, FilePicker::Kind::Osu);
     if (kit.side("OPEN THE FOLDER")) {
         std::error_code e;
         std::filesystem::create_directories(folder_, e);
