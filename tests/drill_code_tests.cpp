@@ -1,4 +1,5 @@
 #include "game/drills/drill_code.h"
+#include "own_temp.h"
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -105,7 +106,7 @@ int main(int argc, char** argv) {
     using Names = std::vector<std::string>;
     verifies("the regions of each map", regionsOf("Ascent") == Names{"A", "B", "Mid"} && regionsOf("Triad") == Names{"A", "B", "C", "Mid"} && regionsOf("Jam") == Names{"A", "B", "C"}
         && regionsOf("Duality") == Names{"A", "B"} && regionsOf("Unknown") == Names{"A", "B", "C", "Mid"});
-    const auto file = std::filesystem::temp_directory_path() / "val_drill_code_test.drill";
+    const auto file = ownTemp("val_drill_code_test.drill");
     const auto read = [&](const std::string& head) {
         std::ofstream(file, std::ios::trunc) << "drill 1\n" << head << "\nstart 0 0 0 0\n";
         q = {};

@@ -2,6 +2,7 @@
 #include "game/mods/mod_mesh.h"
 #include "game/mods/mod_script.h"
 #include "game/settings/keys.h"
+#include "own_temp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -142,7 +143,7 @@ static void write(const fs::path& f, const std::string& t) {
 
 int main(int, char**) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    const fs::path all = fs::temp_directory_path() / "valengine_mods_tests";
+    const fs::path all = ownTemp("valengine_mods_tests");
     std::error_code e;
     fs::remove_all(all, e);
     const std::string head = "name = One\nversion = 1.2\n";
