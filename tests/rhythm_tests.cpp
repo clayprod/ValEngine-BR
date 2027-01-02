@@ -91,7 +91,18 @@ static void testCut() {
     std::filesystem::remove_all(file.parent_path());
 }
 
+static void testSound() {
+    SoundTrack t;
+    const std::vector<float> s{1, 0, 1, 0, 0, 1, 0, 1};  // left and right, 48000 per second
+    verifies("a piece of sound goes to its time", addSound(t, .5, s.data(), 4, 2, 48000) && t.rate == 24000 && t.middle.size() == 12003
+        && t.middle[12000] == .5f && t.side[12000] == .5f && t.side[12001] == -.5f && t.middle[11999] == 0);
+    const size_t had = t.middle.size();
+    for (const double far : {kLongestSound, 1e7, 9e11, double(NAN)})
+        verifies("a time out of any song takes no memory", !addSound(t, far, s.data(), 4, 2, 48000) && t.middle.size() == had);
+}
+
 int main() {
+    testSound();
     testAutoMap();
     testCut();
     Beatmap m;
