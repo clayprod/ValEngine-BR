@@ -748,6 +748,8 @@
 {"Equip Secondary Weapon", "装备副武器"},
 {"Equip Melee Weapon", "装备近战武器"},
 {"Equip Last Used Weapon", "装备上次使用的武器"},
+{"HOLD ANGLES", "架枪"},
+{"Hold an angle: enemies swing it from the side, one after the other, without end.", "架住一个角度：敌人会不断从侧面拉出。"},
 {"Equip Next Weapon", "装备下一把武器"},
 {"Equip Previous Weapon", "装备上一把武器"},
 {"X-Ray (See Bots Through Walls)", "透视（隔墙显示机器人）"},

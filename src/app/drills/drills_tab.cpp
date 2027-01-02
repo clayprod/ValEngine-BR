@@ -250,8 +250,10 @@ const std::vector<SavedDrill>& App::drillsOf(const std::string& map) {
         list = {savedDrills(drillsFolder(), map), time};
         for (const Practice& item : practices())
             if (item.plan.map == map) list.drills.push_back(item.summary());
+        for (const Practice& item : holds())
+            if (item.plan.map == map) list.drills.push_back(item.summary());
         std::stable_sort(list.drills.begin(), list.drills.end(), [](const auto& a, const auto& b) {
-            return comesBefore(a.site, b.site);
+            return a.hold != b.hold ? a.hold : comesBefore(a.site, b.site);
         });
     }
     return list.drills;
@@ -304,7 +306,7 @@ void App::drillList(bool defense) {
     bool any = false;
     for (const SavedDrill& d : all) {
         if (d.defense != defense) continue;
-        if (const std::string now = siteTitle(d.site); !any || now != site) kit.section(tr((site = now).c_str()));
+        if (const std::string now = (d.hold ? std::string(tr("HOLD ANGLES")) + " - " : std::string()) + tr(siteTitle(d.site)); !any || now != site) kit.section((site = now).c_str());
         any = true;
         ImGui::PushID(textOf(d.file.filename()).c_str());
         const std::string detail = std::to_string(d.spots) + (defense ? tr(" path") : tr(" place")) + (!inEnglish() || d.spots == 1 ? "" : "s");

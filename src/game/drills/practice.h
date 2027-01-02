@@ -5,11 +5,13 @@
 // the existing menu can play and share it. The editor always works on a copy.
 struct Practice {
     DrillPlan plan;
-    int group = 0;
+    int group = 0;  // -1: of holds()
     int variant = 1;
     std::filesystem::path file;
     SavedDrill summary() const;
 };
 const std::vector<Practice>& practices();
+// An angle to hold on each map, where players most do it: enemies swing it from the side, without end.
+const std::vector<Practice>& holds();
 const Practice* practiceFor(const std::filesystem::path& file);
 bool readPlayable(DrillPlan& plan, const std::filesystem::path& file);

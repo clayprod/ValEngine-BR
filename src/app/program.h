@@ -33,6 +33,7 @@ struct Program {
     };
     std::wstring map;  // the one chosen in the main menu
     bool defense = false;  // and the side of its drills
+    bool hold = false;  // the angles to hold, apart from the other defenses
     // Presets are indices into practices(). The session survives returning to Play.
     bool showPractice = false, routineRead = false;
     int siteFilter = 0, skillFilter = 0, sideFilter = 0;

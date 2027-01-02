@@ -53,7 +53,7 @@ void App::loadRoutine() {
         std::string name;
         while(in >> name) {
             const auto* d=practiceFor(name);
-            if(!d || !installed(dataFolder,d->plan.map))continue;
+            if(!d || d->group<0 || !installed(dataFolder,d->plan.map))continue;
             int idx=int(d-practices().data());
             auto& list=program.routine;
             if(std::find(list.begin(),list.end(),idx)==list.end())list.push_back(idx);

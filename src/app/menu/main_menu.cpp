@@ -179,24 +179,28 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     const std::string why = tr("Alone, to explore it or to make a drill");
     art.text(HudArt::Regular, 11, {button.x - 20 - art.measure(HudArt::Regular, 11, why).x, button.y + 14}, why, MenuKit::cream(.75f));
 
-    std::array<std::vector<const SavedDrill*>, 2> sides;
-    for (const SavedDrill& d : drillsOf(textOf(map))) sides[d.defense].push_back(&d);
+    enum Tab { Attack, Defense, Hold };
+    std::array<std::vector<const SavedDrill*>, 3> sides;
+    for (const SavedDrill& d : drillsOf(textOf(map))) sides[d.hold ? Hold : d.defense ? Defense : Attack].push_back(&d);
+    if (sides[Hold].empty()) program.hold = false;
 
     ImGui::PushID(title.c_str());
     float y = kTopY + kTall + 18, x = kStageX;
     constexpr float kTab = 220, kTabTall = 52;
-    for (const bool defense : {false, true}) {
+    for (const Tab tab : {Attack, Defense, Hold}) {
         const ImVec2 p{x, y}, s{kTab, kTabTall};
-        const bool open = program.defense == defense;
-        if (kit.zone(defense ? "defense" : "attack", p, s, nullptr, HudArt::SubtabHover, HudArt::MenuClick)) program.defense = defense;
+        const bool defense = tab != Attack, open = program.hold ? tab == Hold : tab == int(program.defense);
+        if (tab == Hold && sides[Hold].empty()) break;
+        if (kit.zone(tab == Hold ? "hold" : defense ? "defense" : "attack", p, s, nullptr, HudArt::SubtabHover, HudArt::MenuClick)) program.defense = defense, program.hold = tab == Hold;
+        if (tab == Hold && kit.warm() > .3f) kit.bubble(tr("Hold an angle: enemies swing it from the side, one after the other, without end."));
         const float lit = open ? 1.f : .5f + .3f * kit.warm();
         art.rect(p, s, MenuKit::cream(open ? .16f : .05f + .05f * kit.warm()));
         art.rect({p.x, p.y + s.y - 3}, {s.x, 3}, open ? MenuKit::green() : MenuKit::cream(.2f));
         art.image(defense ? "defenders" : "attackers", {p.x + 14, p.y + 11}, {28, 28}, MenuKit::cream(lit));
-        art.text(HudArt::Title, 22, {p.x + 54, p.y + 6}, defense ? tr("DEFENSE") : tr("ATTACK"), MenuKit::cream(lit));
-        const std::string many = std::to_string(sides[defense].size());
+        art.text(HudArt::Title, 22, {p.x + 54, p.y + 6}, tab == Hold ? tr("HOLD ANGLES") : defense ? tr("DEFENSE") : tr("ATTACK"), MenuKit::cream(lit));
+        const std::string many = std::to_string(sides[tab].size());
         art.text(HudArt::Medium, 12, {p.x + s.x - 14 - art.measure(HudArt::Medium, 12, many).x, p.y + 14}, many, MenuKit::cream(.7f * lit));
-        x += kTab + 6;
+        x += s.x + 6;
     }
     constexpr float kImport = 240;
     const float importX = kStageX + wide - kImport;
@@ -208,7 +212,7 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     }
     y += kTabTall + 20;
 
-    std::vector<const SavedDrill*>& lines = sides[program.defense];
+    std::vector<const SavedDrill*>& lines = sides[program.hold ? Hold : program.defense ? Defense : Attack];
     std::stable_sort(lines.begin(), lines.end(), [](const SavedDrill* a, const SavedDrill* b) { return comesBefore(a->site, b->site); });
     std::vector<std::string> sites;
     for (const SavedDrill* d : lines)
@@ -216,7 +220,7 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     constexpr float kRow = 46, kApart = 6, kHead = 40;
     const int columns = std::max(int(sites.size()), 3);
     const float across = (wide - kGap * float(columns - 1)) / float(columns);
-    kit.beginArea(program.defense ? "defense drills" : "attack drills", {kStageX, y}, {wide, kBottom - y});
+    kit.beginArea(program.hold ? "holds" : program.defense ? "defense drills" : "attack drills", {kStageX, y}, {wide, kBottom - y});
     float tallest = 0;
     for (size_t c = 0; c < sites.size(); c++) {
         const float left = kStageX + (across + kGap) * float(c);
@@ -246,6 +250,7 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
             if (textOf(file) != fresh->map) continue;
             program.map = file;
             program.defense = fresh->defense;
+            program.hold = false;
         }
     }
 }

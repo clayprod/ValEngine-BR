@@ -2,7 +2,7 @@
 #include "game/drills/drill_code.h"
 
 SavedDrill Practice::summary() const {
-    return {file, plan.fullTitle(), plan.spots.size(), plan.defense, plan.site, plan.title};
+    return {file, plan.fullTitle(), plan.spots.size(), plan.defense, plan.site, plan.title, group < 0};
 }
 
 const std::vector<Practice>& practices() {
@@ -24,10 +24,33 @@ const std::vector<Practice>& practices() {
     return all;
 }
 
+const std::vector<Practice>& holds() {
+    static constexpr const char* book[] = {
+#include "game/drills/hold_book.inc"
+    };
+    static const std::vector<Practice> all = [] {
+        std::vector<Practice> list;
+        std::string map;
+        int number = 0;
+        for (const char* code : book) {
+            DrillPlan p;
+            std::string why;
+            if (!readDrillCode(code, p, why) || p.spots.empty()) continue;
+            number = p.map == map ? number + 1 : 1;
+            map = p.map;
+            const auto file = map + "_hold_" + std::to_string(number) + ".preset";
+            list.push_back({std::move(p), -1, number, file});
+        }
+        return list;
+    }();
+    return all;
+}
+
 const Practice* practiceFor(const std::filesystem::path& file) {
     if (file.extension() == ".preset")
-        for (const auto& entry : practices())
-            if (file == entry.file) return &entry;
+        for (const auto* book : {&practices(), &holds()})
+            for (const auto& entry : *book)
+                if (file == entry.file) return &entry;
     return nullptr;
 }
 
