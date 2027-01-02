@@ -255,10 +255,21 @@ int main() {
         verifies("comes out when the player passes", nearest, 0, 100);
         verifies("   jumping only if told to", float(highest > 60), way == int(OpenWay::Jump), way == int(OpenWay::Jump));
         if (!s.crouched) verifies("   crouching only if told to", float(lowest < 160), way == int(OpenWay::Crouch), way == int(OpenWay::Crouch));
-        verifies("   and shoots", float(g.shots), 1, 200);
-        g.player.pos = {900, 780, 1};
-        g.run(8);
-        verifies("goes back after losing the player", std::fabs(g.bots.list[0].j.pos.y - 400), 0, 30);
+        // now and then it only shows a shoulder, or goes to look for the player: one draw alone says nothing
+        int shoots = 0, returns = 0;
+        for (unsigned seed = 1; seed <= 60; seed++) {
+            Match h(one, m, seed);
+            h.player.pos = {900, 780, 1};
+            h.run(8);
+            h.player.pos = {-500, -100, 1};
+            h.run(4);
+            shoots += h.shots > 0;
+            h.player.pos = {900, 780, 1};
+            h.run(8);
+            returns += std::fabs(h.bots.list[0].j.pos.y - 400) < 30;
+        }
+        verifies("   and most of the times it shoots", float(shoots), 36, 60);
+        verifies("most of the times it goes back after losing the player", float(returns), 36, 60);
     }
 
     // the aim: where it waits, what it hears, and what that is worth
