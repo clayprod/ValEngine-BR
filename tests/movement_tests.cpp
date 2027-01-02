@@ -1,5 +1,6 @@
 #include "game/settings/settings.h"
 #include "game/maps/alpine_range.h"
+#include "own_temp.h"
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -526,7 +527,7 @@ int main() {
     Settings s;
     s.volume = 0.25f;
     s.gameFps = 60;
-    const std::string file = (std::filesystem::temp_directory_path() / "engine_test.ini").string();
+    const std::string file = ownTemp("engine_test.ini").string();
     verifies("fresh drills start at Radiant", s.botsRank, 8, 8);
     {
         std::ofstream(file) << "bots_rank=3\nbots_shoot=1\n";

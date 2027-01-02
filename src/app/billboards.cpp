@@ -16,7 +16,7 @@ namespace {
     constexpr Place kPlaces[]{
 #include "app/billboards.inc"
     };
-    constexpr const wchar_t* kFiles[]{L"AD_1", L"AD_2", L"AD_3", L"AD_4", L"AD_5"};
+    constexpr const wchar_t* kFiles[]{L"AD_6", L"AD_1", L"AD_2", L"AD_7", L"AD_3", L"AD_4", L"AD_5"};  // the first places of each map are the most seen
     constexpr float kDepth = 14, kFrame = 9;  // cm out of the wall, and around the poster
 
     constexpr char kShader[] = R"(

@@ -131,6 +131,7 @@ protected:
     };
     Stand choose(int who, const Vec3* fell);
     void countSights();
+    bool exposed(int who, const Vec3& feet) const;
     void score(int who, int victim);
     void drop(const Vec3& feet);
     bool take(const Vec3& feet);

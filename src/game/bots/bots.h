@@ -238,6 +238,7 @@ public:
     int call(const Vec3& at, std::optional<float> yaw, std::optional<BotGun> gun, float life, const Player& player);
     void dismiss(size_t which);  // it vanishes, as if it had never been there
     Vec3 waist(const Bot& b, float k = 1) const;
+    void dressAll();  // who is not there yet too: each one has its face before it is seen
     std::vector<int> agents;  // body of each agent ready to appear, -1 for an empty place
     BotRules rules;
     // How each weapon goes through walls; without it the first one stops the bullet.

@@ -10,7 +10,7 @@ public:
     void draw(Renderer& v, const Camera& cam, float exposure);
 private:
     template <class T> using P = Microsoft::WRL::ComPtr<T>;
-    static constexpr int kPosters = 5;
+    static constexpr int kPosters = 7;
     struct Board { UINT from = 0, count = 0; int poster = 0; };
     std::vector<Board> boards_;
     std::vector<P<ID3D11ShaderResourceView>> posters_;

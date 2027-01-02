@@ -153,6 +153,11 @@ bool Bots::hideout(Bot& b, const World& m, const Vec3& eye, const Vec3& p) {
     return false;
 }
 
+void Bots::dressAll() {
+    for (Bot& b : list)
+        if (b.agent < 0) dress(b);
+}
+
 void Bots::appear(Bot& b, const Vec3& p, const Vec3& eye) {
     std::uniform_real_distribution<float> chance(0, 1);
     const int last = b.agent;
@@ -1177,7 +1182,7 @@ std::vector<Vec3> Bots::blast(const Vec3& center, float radius) {
         if (!b.alive || norm(d) > radius) continue;
         Hit h;
         h.damage = b.life;
-        hurt(b, h, d);
+        hurt(b, h, d, Bot::kPlayer, false);  // the mods are only asked about what the player shoots or throws (docs/MODS.md)
         b.dissolves = !b.alive;
         if (b.alive) continue;
         n.push_back(b.j.pos + Vec3{0, 0, b.j.height / 2});

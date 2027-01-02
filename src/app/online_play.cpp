@@ -235,7 +235,7 @@ void App::stepOnline(const Command& c, const MovementSettings& mov) {
         m->follow(bots);
         Player away;
         away.pos = {0, 0, -1e5f};
-        if (shows) bots.step(level.world(), away, settings.mov);
+        if (shows) bots.step(level.world(), away, settings.mov), bots.dressAll();
         bots.stepFallen(level.world(), player, kStep);
     }
     m->link.flush(now());
