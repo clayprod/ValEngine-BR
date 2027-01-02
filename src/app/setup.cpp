@@ -133,7 +133,8 @@ static void drawBlocked(const std::string& why, float x, float y, float width, f
     };
     y += 46 * u;
     line(tr("The game is read from your installed VALORANT, and it could not be read:"), 24, hud::kPale);
-    if (isSettings && text.starts_with("No .env file:")) text = tr("Missing .env file.");
+    const bool noFile = isSettings && text.starts_with("No .env file:");
+    if (noFile) text = tr("Missing .env file.");
     line(hud::shortened(text, 28 * u, width * 3.5f), 28, hud::kRed);
     y += 24 * u;
     if (isSettings) {
@@ -141,6 +142,10 @@ static void drawBlocked(const std::string& why, float x, float y, float width, f
                  tr("2.  In it, after VAL_AES_KEY=, write the key of the VALORANT you have installed"),
                  tr("3.  Put the type mappings of the same version in the folder local, as valorant.usmap")}) {
             line(step, 26, hud::kWhite);
+        }
+        if (noFile) {
+            line(tr("Is it already there? Windows hides the end of some names: it may still be .env.example or .env.txt."), 22, hud::kPale);
+            line(tr("To see the whole name, turn on File name extensions in the View menu of the folder."), 22, hud::kPale);
         }
         line(tr("ValEngine comes with neither of them. README.md says more, in Play."), 22, hud::kLilac);
         y += 24 * u;
