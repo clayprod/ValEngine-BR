@@ -257,19 +257,27 @@ std::vector<int> Ways::route(int from, int to, float most, bool sound) const {
 }
 
 std::vector<Vec3> Ways::walk(const World& world, const Vec3& from, const Vec3& to, float most) const {
-    constexpr size_t kAhead = 14;
-    const std::vector<int> all = route(nearest(from), nearest(to), most);
+    Walk w = begin(from, to, most);
     std::vector<Vec3> r;
-    if (all.empty()) return r;
-    r.push_back(at(all[0]));
-    for (size_t i = 0; i + 1 < all.size();) {
-        size_t next = i + 1;
-        if (!between(all[i], all[next]))
-            while (next + 1 < all.size() && next - i < kAhead && !between(all[next], all[next + 1]) && straight(world, at(all[i]), at(all[next + 1]))
-                && !meetsPortal(at(all[i]), at(all[next + 1]))) next++;
-        r.push_back(at(all[i = next]));
-    }
+    if (w.points.empty()) return r;
+    r.push_back(at(w.points[0]));
+    while (!w.whole())
+        if (look(world, w)) r.push_back(at(w.points[w.corner]));
     return r;
+}
+
+bool Ways::look(const World& world, Walk& w) const {
+    constexpr size_t kAhead = 14;
+    const std::vector<int>& all = w.points;
+    if (w.whole()) return false;
+    const size_t i = w.corner, next = std::max(w.sure, i + 1);
+    if (!between(all[i], all[i + 1]) && next + 1 < all.size() && next - i < kAhead && !between(all[next], all[next + 1])
+        && straight(world, at(all[i]), at(all[next + 1])) && !meetsPortal(at(all[i]), at(all[next + 1]))) {
+        w.sure = next + 1;
+        return false;
+    }
+    w.corner = w.sure = next;
+    return true;
 }
 
 float Ways::detour(const World& world, const Vec3& ear, const Vec3& sound) const {
