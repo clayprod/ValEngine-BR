@@ -7,11 +7,13 @@
 #include "app/menu/menu_kit.h"
 #include "app/menu/skin_pictures.h"
 #include "app/options.h"
+#include "app/polling_run.h"
 #include "app/program.h"
 #include "app/rhythm/hit_sounds.h"
 #include "app/rhythm/rhythm_stage.h"
 #include "app/window.h"
 #include "engine/audio/sound.h"
+#include "engine/core/held_cursor.h"
 #include "engine/render/glass.h"
 #include "engine/render/gpu_timer.h"
 #include "engine/render/renderer.h"
@@ -155,6 +157,8 @@ private:
 
     // simulation.cpp: keys, movement and weapon
     void readKeys();
+    void holdCursor();
+    void lookAtKeys();
     void captureKey();
     Command handsCommand();
     Command testCommand();
@@ -444,6 +448,8 @@ private:
     void testStrip();
     void testTour();
     void testFinish();
+    bool testPolling();  // false: it is not that test
+    bool pollsMouse() const { return polling && polling->moving(); }
 
     const Options options;
     TestOptions test;
@@ -456,6 +462,7 @@ private:
     double settingsAt = 0;  // when to look again
     bool settingsOpen = false;
     HWND window = nullptr;
+    HeldCursor cursor;
     float dpi = 1;
     Level level;
     std::shared_future<std::shared_ptr<const Ways>> ways;
@@ -748,10 +755,11 @@ private:
         long frames = 0;
         int maxVoices = 0, swaps = 0, shotsAgainst = 0;
         float soundPeak = 0, peakSpeed = 0, longestFrame = 0, damageTaken = 0;
-        double drawMs = 0, stepMs = 0, pointsMs = 0, openingMs = 0;  // opening: from the call until the place can be played
+        double drawMs = 0, stepMs = 0, pointsMs = 0, pumpMs = 0, keysMs = 0, openingMs = 0;  // opening: from the call until the place can be played
         Vec3 handMin{1e9f, 1e9f, 1e9f}, handMax{-1e9f, -1e9f, -1e9f};
     } measures;
 
+    std::unique_ptr<PollingRun> polling;
     bool testReloaded = false, testMatchSet = false;
     size_t testStep = 0;
 };

@@ -198,11 +198,7 @@ bool App::setup() {
     int shots = 0;
     while (!s.finished()) {
         ui.menuOpen = true;  // the window only gives the keys to the interface with a menu open, and Esc closes it
-        MSG m;
-        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&m);
-            DispatchMessageW(&m);
-        }
+        ui.mouse.pump();
         if (ui.quit) return false;
         s.step(now());
         beginInterface();

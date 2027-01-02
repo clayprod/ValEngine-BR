@@ -31,6 +31,8 @@ add_library(val_rules STATIC
   src/engine/assets/panes.cpp
   src/engine/audio/ambisonics.cpp
   src/engine/core/data_versions.cpp
+  src/engine/core/held_cursor.cpp
+  src/engine/core/raw_mouse.cpp
   src/engine/core/safe_file.cpp
   src/engine/physics/collision.cpp
   src/engine/render/air_light.cpp
@@ -192,6 +194,7 @@ add_executable(ValEngine WIN32
   src/app/main.cpp
   src/app/narration.cpp
   src/app/options.cpp
+  src/app/polling_run.cpp
   src/app/refresher.cpp
   src/app/rhythm/hit_sounds.cpp
   src/app/rhythm/rhythm_editor.cpp
@@ -217,7 +220,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name language abilities mods chat movement recoil bots crosshair shooting_error rhythm light attack_drill defense_drill deathmatch drill_code spike narration walls ways scene sound valorant_config held_gun)
+foreach(name language abilities mods chat movement recoil bots crosshair shooting_error rhythm light attack_drill defense_drill deathmatch drill_code spike narration walls ways scene sound valorant_config held_gun raw_mouse)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}" MODS_FOLDER="${CMAKE_SOURCE_DIR}/mods")
@@ -232,6 +235,10 @@ add_test(NAME hud_text COMMAND hud_text_tests)
 add_executable(skin_text_tests tests/skin_text_tests.cpp)
 target_link_libraries(skin_text_tests PRIVATE val_game)
 add_test(NAME skin_text COMMAND skin_text_tests)
+
+# Not a test of the list: it takes the focus and moves the cursor. See docs/TESTING.md.
+add_executable(polling_probe tests/polling_probe.cpp)
+target_link_libraries(polling_probe PRIVATE val_rules winmm)
 
 add_executable(kill_banner_tests tests/kill_banner_tests.cpp)
 target_link_libraries(kill_banner_tests PRIVATE val_game)
