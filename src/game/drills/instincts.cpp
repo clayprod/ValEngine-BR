@@ -130,8 +130,8 @@ void Reaction::step(const Bot& b, const Awareness& mind, Instincts& instincts, b
         lost_ = 0;
         if (does_ == Holds) left_ = std::max(left_, .8f);
         if (does_ != Goes) return;
-        const bool loses = b.wait > .45f || (b.life < 75 && b.motion.hit < .2f);
-        if (loses && !peek_.on() && !std::exchange(backs_, true) && between(0, 1) < .1f + .6f * b.skill) peek_.fallBack(b);
+        const bool loses = b.reloads() || (b.life < 75 && b.motion.hit < .2f);
+        if (loses && !peek_.on() && !std::exchange(backs_, true) && between(0, 1) < .1f + .6f * b.skill) peek_.fallBack(b, mind.world());
         if (peek_.on() && !peek_.hides()) {
             if (peek_.crouches()) instincts.duck(between(.4f, .6f));
             peek_.settle();

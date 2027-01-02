@@ -36,7 +36,7 @@ public:
     bool crouches() const { return style_ == Crouch; }
 
     // Back behind the corner in the middle of a fight, to come out again in another way.
-    bool fallBack(const Bot& b);
+    bool fallBack(const Bot& b, const World& world);  // false: there is no way back, or it does not hide it from who it fights
     Command move(const Bot& b, float dt);  // once per step, while on
     float yaw(const Vec3& feet) const;  // where the aim waits
     float pitch(const Vec3& feet) const;
@@ -49,12 +49,12 @@ private:
     float between(float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng_); }
     Stage stage_ = None;
     Style style_ = Runs;
-    bool usable_ = false, passed_ = false, saw_ = false, jumped_ = false;
+    bool usable_ = false, passed_ = false, saw_ = false, jumped_ = false, retreats_ = false;
     size_t corner_ = 0;
     Vec3 tried_{1e9f, 0, 0};  // the last corner it looked at
     Vec3 way_;  // to the corner
     Vec3 edge_, hidden_, turn_, wide_;  // where the other side comes into sight, a step before, the corner, and the corner away from the wall
-    Vec3 watched_;
+    Vec3 watched_, was_;  // was_: where it was in the last step
     float since_ = 0, total_ = 0, rests_ = 0, carries_ = 0, skill_ = 0;
     int tries_ = 0;
     std::minstd_rand rng_{1};

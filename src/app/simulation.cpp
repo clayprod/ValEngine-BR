@@ -9,17 +9,37 @@ namespace {
     constexpr float kRad = .0174532925f;
 }
 
-void App::readKeys() {
-    if (playing() && !test.on && !ui.shopOpen) {
+void App::holdCursor() {
+    if (!playing() || ui.shopOpen || (test.on && !pollsMouse())) cursor.release(window);
+    else if (!test.pollsAsBefore) cursor.hold(window);
+    else {
         RECT r;
         GetClientRect(window, &r);
         MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&r), 2);
         ClipCursor(&r);
-    } else if (!ui.unattended) ClipCursor(nullptr);
+    }
+}
 
-    mouseX = std::exchange(ui.mouseX, 0);
-    mouseY = std::exchange(ui.mouseY, 0);
-    if (test.on) mouseX = mouseY = 0;
+// Each question goes to Windows, so only what some action uses is asked, unless any key may be the one: a mod may ask for all of them.
+void App::lookAtKeys() {
+    pressed = {};
+    if ((test.on && !pollsMouse()) || !ui.focused) return;
+    const auto look = [&](int q) { pressed[size_t(q)] = (GetAsyncKeyState(q) & 0x8000) != 0; };
+    if (editor || ui.captureAction >= 0 || !mods.live.empty() || test.pollsAsBefore) {
+        for (int q = 1; q < 255; q++) look(q);
+        return;
+    }
+    for (const auto& keys : settings.keys.t)
+        for (const int q : keys)
+            if (q > 0 && q < 255) look(q);
+    for (const int q : {VK_F6, VK_LBUTTON, VK_RBUTTON}) look(q);  // drillKeys, and the rest after choosing a key
+}
+
+void App::readKeys() {
+    holdCursor();
+    mouseX = std::exchange(ui.mouse.x, 0);
+    mouseY = std::exchange(ui.mouse.y, 0);
+    if (test.on && !pollsMouse()) mouseX = mouseY = 0;
     if (elapsed() > 2) {
         if (test.mouse) mouseX = std::exchange(test.mouse, 0);
         if (test.mouseDown) mouseY = std::exchange(test.mouseDown, 0);
@@ -31,8 +51,7 @@ void App::readKeys() {
         ImGui::GetIO().ClearInputMouse();
     }
     windowWasOpen = isOpen;
-    for (int q = 1; q < 255; q++)
-        pressed[size_t(q)] = !test.on && ui.focused && (GetAsyncKeyState(q) & 0x8000) != 0;
+    lookAtKeys();
     for (int q = 0; q < 2; q++) {
         const long turns = std::exchange(ui.wheel[q], 0);
         // with the chat open the wheel is only its own

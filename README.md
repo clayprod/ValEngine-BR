@@ -78,6 +78,7 @@ The weapon has the recoil and the spread of the game. To make every shot go to t
 - 559 drills on 13 maps, 156 angles to hold, each one also in waves, and sessions with drills of any map
 - Bots that stand still in pre-aim drills, and spots drawn by how often players use them
 - The Retake mode and the Arena mode
+- Bots that peek by rank: wide, tight, crouching, one slice at a time, a shoulder or a jump to find out who is there; now and then they hold an angle
 - The minimap: what you see, the enemies in sight, where each one was last seen, the reach of your steps and the callout of where you are
 - Billboards on the walls of the maps, which can be turned off in **Video**
 - X-ray (H), MSAA and anisotropic filtering

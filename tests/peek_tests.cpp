@@ -91,6 +91,34 @@ int main() {
     verifies("   and always goes back first", float(sums[Peek::Jump].n - sums[Peek::Jump].back), 0, 0);
     verifies("only the jump jumps", float(sums[Peek::Jump].jumped - sums[Peek::Jump].n + sums[Peek::Tight].jumped + sums[Peek::Jiggle].jumped), 0, 0);
 
+    // in a fight, back to where who it fights does not see it; from too far past the corner it does not try
+    {
+        std::mt19937 rng(5);
+        MovementSettings mov;
+        const Vec3 enemy{100, 1400, 0};
+        int hid = 0, tried = 0, late = 0;
+        for (int k = 0; k < 60; k++) {
+            Bot b;
+            b.skill = 1;
+            b.j.pos = {-250, -90, 1};
+            b.j.onGround = true;
+            Peek peek;
+            const std::vector<Vec3> path{{-900, -90, 0}, {90, -90, 0}, {90, 1500, 0}};
+            if (!peek.begin(b, world, path, 1, enemy, rng)) continue;
+            peek.settle();
+            b.guess = enemy;
+            b.seesPlayer = true;
+            b.j.pos = {90, k % 2 ? 250.f : -60.f, 1};
+            if (!peek.fallBack(b, world)) { late += k % 2; continue; }
+            tried++;
+            for (float t = 0; t < 1.2f && peek.hides(); t += kStep) stepMovement(b.j, peek.move(b, kStep), mov, world, kStep);
+            hid += !world.sees(b.j.pos + Vec3{0, 0, 165}, enemy + Vec3{0, 0, 165});
+        }
+        verifies("falls back behind the corner", float(tried), 25, 30);
+        verifies("   always out of sight", float(tried - hid), 0, 0);
+        verifies("   and not from far past it", float(late), 25, 30);
+    }
+
     std::printf("== by rank ==\n");
     for (const bool knows : {false, true})
         for (const bool sniper : {false, true})

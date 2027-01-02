@@ -308,6 +308,7 @@ Command DefenseDrill::drive(size_t which, const Bot& b, float dt) {
     const DrillSpot& s = plan_.spots[a.spot];
     // in the air it goes on: nobody stops halfway through a jump
     if (ended()) return still;
+    if (a.run || a.reaction.does() == Reaction::Goes || a.reaction.does() == Reaction::Returns) a.peek.clear();
     if (a.peek.on()) {
         const Command c = a.peek.move(b, dt);
         if (a.peek.takePassed()) a.walker.pass(a.peek.corner());

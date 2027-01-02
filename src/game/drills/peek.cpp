@@ -2,6 +2,7 @@
 #include "game/drills/instincts.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace {
     const Vec3 kUp{0, 0, Peek::kEyes};
@@ -97,7 +98,8 @@ bool Peek::begin(const Bot& b, const World& world, std::span<const Vec3> path, s
         if (style_ == Pie && mine < theirs) style_ = Tight;
         else if ((style_ == Tight || style_ == Wide || style_ == Crouch) && mine > theirs + 150) style_ = Pie;
     }
-    saw_ = jumped_ = passed_ = false;
+    saw_ = jumped_ = passed_ = retreats_ = false;
+    was_ = from;
     usable_ = true;
     total_ = 0;
     if (style_ == Jiggle || style_ == Jump) {
@@ -115,9 +117,23 @@ void Peek::comeOut() {
     go(Swings);
 }
 
-bool Peek::fallBack(const Bot& b) {
+bool Peek::fallBack(const Bot& b, const World& world) {
     constexpr float kFar = 330;
-    if (!usable_ || flat(b.j.pos, hidden_) > kFar || std::fabs(b.j.pos.z - hidden_.z) > 90) return false;
+    const Vec3& p = b.j.pos;
+    if (!usable_ || flat(p, hidden_) > kFar || std::fabs(p.z - hidden_.z) > 90) return false;
+    // a step farther back when the nearest place does not hide it from this one
+    const Vec3 start = hidden_;
+    bool found = false;
+    for (const float back : {0.f, 80.f, 160.f}) {
+        hidden_ = start - way_ * back;
+        if ((found = !world.sees(hidden_ + kUp, b.guess + kUp) && walks(world, p, hidden_))) break;
+    }
+    if (!found) {
+        hidden_ = start;
+        return false;
+    }
+    retreats_ = true;
+    was_ = p;
     saw_ = true;
     tries_ = 1;
     total_ = 0;
@@ -133,6 +149,7 @@ Command Peek::move(const Bot& b, float dt) {
     total_ += dt;
     const Vec3& p = b.j.pos;
     const auto towards = [&](const Vec3& to) {
+        c.to = to;  // what is in the way opens
         const float g = std::atan2(to.y - p.y, to.x - p.x) - b.yaw;
         c.forward = std::cos(g);
         c.side = std::sin(g);
@@ -142,7 +159,9 @@ Command Peek::move(const Bot& b, float dt) {
         c.forward = s * std::cos(g);
         c.side = s * std::sin(g);
     };
-    if (total_ > kLongest) {
+    constexpr float kTaken = 300;  // cm: by a portal
+    const bool taken = flat(std::exchange(was_, p), p) > kTaken;
+    if (total_ > kLongest || taken) {
         passed_ = along(p) > 0;
         clear();
         return c;
@@ -175,8 +194,10 @@ Command Peek::move(const Bot& b, float dt) {
         break;
     case Back:
         saw_ |= b.seesPlayer;
-        ahead(-1);
-        if (past < kHides - 15 || since_ > kSlow) {
+        if (retreats_) towards(hidden_);
+        else ahead(-1);
+        if (retreats_ ? flat(p, hidden_) < 30 || since_ > 2 * kSlow : past < kHides - 15 || since_ > kSlow) {
+            retreats_ = false;
             go(Waits);
             rests_ = --tries_ > 0 ? between(.03f, .18f) : saw_ ? between(.06f, .4f) : between(.02f, .12f);
         }

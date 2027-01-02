@@ -81,7 +81,8 @@ struct Bot {
     float holds = 0;
     BotGun gun = BotGun::Vandal;
     std::optional<BotGun> loaded;  // the one the magazine is of
-    float tReload = 99;
+    float tReload = 99, reloadLasts = 0;
+    bool reloads() const { return tReload < reloadLasts; }
     // what a pilot decides
     bool holdsFire = false, zoomed = false, dozes = false;  // dozes: notices nobody
     bool defuses = false;  // the spike, with the device in its hands

@@ -306,6 +306,7 @@ bool Deathmatch::plan(Actor& a, const Bot& b) {
     constexpr float kHurt = 110, kOld = 4, kRoams = 18;  // life, and seconds
     if (planned_ || ways_->empty()) return false;
     planned_ = true;  // one way is found in each step
+    a.holds.reset();
     const auto goes = [&](const Vec3& to, float most) {
         const Vec3 d = to - b.j.pos;
         SpikeRun run;
@@ -330,7 +331,7 @@ bool Deathmatch::plan(Actor& a, const Bot& b) {
         heldOff += a.holds->off;
         return true;
     }
-    a.holds.reset();
+    a.holds.reset();  // no way there
     // somewhere else; the better ones, more to where the shots are
     const bool follows = sinceNoise_ < kOld && between(0, 1) < senseSkill(rank_).hunts;
     const Vec3* best = nullptr;
@@ -362,14 +363,16 @@ void Deathmatch::sense(size_t which, Bot& b, float dt) {
             a.hunts = true;
             a.sneaks = between(0, 1) < skill.sneaks;
             a.run.reset();
+            a.peek.forget();
             a.rests = 0;
         } else if (far < Senses::kNear && int(rng_() % 100) < kWaits) {
             a.run.reset();
+            a.peek.forget();
             a.rests = between(.8f, 2.2f);
         }
     }
     if (!a.senses.knows()) a.hunts = a.sneaks = false;
-    else if (a.hunts && a.run && away(a.senses.at(), a.huntsAt) > kChanged) a.run.reset();
+    else if (a.hunts && a.run && away(a.senses.at(), a.huntsAt) > kChanged) a.run.reset(), a.peek.forget();
     a.quiet = a.sneaks && far < kQuiet;
     const bool rests = !a.run || a.run->there();
     if (!rests) a.looks = a.run->faces(b.j.pos);
@@ -462,11 +465,11 @@ void Deathmatch::prepare(size_t which, Bot& b, float dt) {
         }
         a.lost = 0;
         a.swings -= dt;
-        const bool loses = b.wait > .45f || (b.life < 75 && b.motion.hit < .2f);
+        const bool loses = b.reloads() || (b.life < 75 && b.motion.hit < .2f);
         if (b.seesPlayer && loses && !a.backs && !a.peek.on() && a.run) {
             // reloading, or losing: back behind the corner, to come out in another way
             a.backs = true;
-            if (between(0, 1) < .1f + .6f * b.skill) a.peek.fallBack(b);
+            if (between(0, 1) < .1f + .6f * b.skill) a.peek.fallBack(b, *world_);
         }
         if (!a.peek.hides() && a.peek.on() && a.swings <= 0) a.peek.settle();
         if (!a.peek.on() && !a.peek.usable()) a.run.reset();

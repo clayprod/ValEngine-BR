@@ -413,7 +413,7 @@ void Bots::reload(Bot& b) {
     b.magazine = guns_[size_t(b.gun)].magazine;
     b.shooting = false;
     b.tReload = 0;
-    b.wait = reloadTime(b.gun);
+    b.wait = b.reloadLasts = reloadTime(b.gun);
 }
 
 // Whether it is worth shooting there: nothing between, or only walls that leave enough of the damage.
@@ -609,6 +609,7 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
     const bool blind = !b.seesPlayer && b.guesses > 0;
     const bool canPrepare = rules.lifelike && (b.radiant || !isSniper(b.gun));
     if (((!b.seesPlayer || b.barred) && !blind) || b.stares > 0 || !b.aware || !rules.shootBack || (b.holdsFire && !canPrepare) || (duel && b.defuses)) {
+        if (rules.lifelike && !b.radiant) b.wait = std::max(0.f, b.wait - dt);  // it reloads behind its cover
         b.tSees = 0;
         b.duel.steady = 0;
         b.shooting = false;
