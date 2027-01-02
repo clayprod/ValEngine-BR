@@ -700,7 +700,7 @@ private:
     bool triggerReleased = true, jumpRequested = false;
 
     // Keys: the current state, with the wheel valid for one frame.
-    std::array<bool, kKeyCount> pressed{};
+    std::array<bool, kKeyCount> pressed{}, captureHeld{};
     // held: without the wheel, which the game presses and releases at once. It jumps, but it does not hold the jump.
     std::array<bool, kActionCount> valid{}, held{}, clicked{}, wasValid{};
     long mouseX = 0, mouseY = 0;  // counts of this frame

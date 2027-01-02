@@ -81,15 +81,24 @@ void App::readKeys() {
     if (!ui.menuOpen && hasWeapons && clicked[ActShop]) ui.shopOpen = !ui.shopOpen && !editor && mayBuy();
 }
 
-// Choosing a key in the menu: waits for everything to be released and takes the first.
+// Choosing a key in the menu: ignores keys already held when capture starts and takes the first newly pressed key.
 void App::captureKey() {
+    if (!ui.menuOpen) {
+        ui.captureAction = -1;
+        return;
+    }
+    if (!ui.captureReleased) {
+        captureHeld = pressed;
+        ui.captureReleased = true;
+        return;
+    }
     int which = 0;
-    for (int q = 1; q < kKeyCount; q++)
-        if (pressed[size_t(q)] && q != VK_SHIFT && q != VK_CONTROL && q != VK_MENU && q != VK_ESCAPE && !which)
+    for (int q = 1; q < kKeyCount; q++) {
+        if (!pressed[size_t(q)]) captureHeld[size_t(q)] = false;
+        else if (!captureHeld[size_t(q)] && q != VK_SHIFT && q != VK_CONTROL && q != VK_MENU && q != VK_ESCAPE && !which)
             which = q;
-    if (!ui.menuOpen) ui.captureAction = -1;
-    else if (!ui.captureReleased) ui.captureReleased = !which;
-    else if (which) {
+    }
+    if (which) {
         if (ui.captureAction < kActionCount) settings.keys.bind(ui.captureAction, ui.captureSlot, which);
         else if (const ModFile* f = modFile(mods.open))  // of a mod
             if (const ModOption* o = f->option(mods.keyOf)) setMod(*f, *o, float(which));
