@@ -46,6 +46,9 @@ public:
     static float windowAfter(int streak);  // seconds for the next kill
     std::array<int, Peek::kStyles> peeks{};  // how many corners they came out of in each way
     int held = 0, heldOff = 0;  // and how many angles they went to hold; of those, off angles
+    void setAbsent() { absent_ = down_ = true; }  // on a server: nobody is the first fighter, and everybody has a place among the bots
+    void forget(int who) { fighters_[size_t(who)] = {}; }  // another one took that place
+    void arm(size_t which, BotGun gun) { actors_[which].gun = gun; }
     void setRank(int rank) { rank_ = rank; }  // of the bots: what they buy from then on, and how much they notice
     static int shareOf(BotGun gun, int rank);  // of each thousand that one of that rank buys
 
@@ -158,5 +161,5 @@ private:
     int rank_ = 3;
     float time_ = 0, sinceEnd_ = 0, sinceDown_ = 0, safe_ = 0, sinceNoise_ = 99;
     int killer_ = Bot::kNobody;
-    bool ended_ = false, down_ = false, fired_ = false, took_ = false, planned_ = false;
+    bool ended_ = false, down_ = false, fired_ = false, took_ = false, planned_ = false, absent_ = false;
 };

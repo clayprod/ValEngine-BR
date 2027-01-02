@@ -1,0 +1,274 @@
+#include "game/online/room.h"
+#include "game/modes/ranks.h"
+#include <algorithm>
+#include <cmath>
+
+namespace {
+    constexpr float kDegrees = .0174532925f, kTurn = 6.2831853f, kSteepest = 1.553f;
+    constexpr size_t kWaits = 12;  // steps kept of each one: with more, who sends too much would only play later
+    constexpr float kSilent = .25f;  // seconds: whoever says nothing for this long lets go of the keys
+}
+
+Room::Room(std::vector<FreeStart> starts, const World& world, std::shared_ptr<const Ways> ways, const RoomSettings& settings, unsigned seed)
+    : settings_(settings), world_(&world), match_(std::move(starts), world, std::move(ways), settings.goal), seed_(seed) {
+    settings_.places = std::clamp(settings_.places, 1, kMostPlaces);
+    settings_.mostRewind = std::clamp(settings_.mostRewind, 0.f, float(kPast - 2) * kStep);
+    settings_.rank = std::clamp(settings_.rank, 0, int(kRanks.size()) - 1);
+    rules_ = Deathmatch::place().bots;
+    applyRank(rules_, settings_.rank);
+    rules_.living = settings_.places;
+    rules_.playerOut = true;
+    match_.setAbsent();
+    match_.setRank(settings_.rank);
+    match_.reset(seed_);
+    bots.pilot = this;
+    bots.arm({});
+    bots.reset(seed_);
+}
+
+int Room::people() const {
+    return int(std::count_if(seats_.begin(), seats_.end(), [](const Seat& s) { return s.who.here; }));
+}
+
+int Room::join() {
+    for (size_t i = 0; i < size_t(settings_.places); i++) {
+        if (seats_[i].who.here) continue;
+        const uint8_t life = seats_[i].who.life;
+        seats_[i] = {};
+        seats_[i].who.here = true;
+        seats_[i].who.life = life;  // what was still on its way from who had this place is of another life
+        match_.forget(int(i) + 1);
+        // the bot goes away, and comes back as this person
+        if (i < bots.list.size()) {
+            bots.dismiss(i);
+            bots.list[i].tDeath = rules_.respawn;
+        }
+        return int(i);
+    }
+    return -1;
+}
+
+void Room::leave(int place) {
+    if (place < 0 || place >= settings_.places || !seats_[size_t(place)].who.here) return;
+    Seat& s = seats_[size_t(place)];
+    s.who.here = false;
+    s.waiting.clear();
+    match_.forget(place + 1);
+    if (size_t(place) < bots.list.size()) bots.dismiss(size_t(place));
+}
+
+bool Room::clean(RoomInput& i) {
+    for (const float v : {i.forward, i.side, i.yaw, i.pitch})
+        if (!std::isfinite(v) || std::fabs(v) > 100) return false;
+    i.forward = std::clamp(i.forward, -1.f, 1.f);
+    i.side = std::clamp(i.side, -1.f, 1.f);
+    i.yaw = std::remainder(i.yaw, kTurn);
+    i.pitch = std::clamp(i.pitch, -kSteepest, kSteepest);
+    if (i.buys < 0 || i.buys >= kBotGuns) i.buys = -1;
+    return true;
+}
+
+void Room::take(int place, const RoomInput& input) {
+    if (place < 0 || place >= settings_.places || !seats_[size_t(place)].who.here) return;
+    Seat& s = seats_[size_t(place)];
+    RoomInput i = input;
+    // they come in order, each one once: the same one again, or an old one, is nothing
+    if (i.number <= s.newest || !clean(i)) return;
+    s.newest = i.number;
+    s.waiting.push_back(i);
+    // One is played in each step, whatever comes: nobody is faster for sending more.
+    while (s.waiting.size() > kWaits) {
+        const bool jumps = s.waiting.front().jump;
+        s.waiting.pop_front();
+        s.waiting.front().jump |= jumps;
+    }
+}
+
+std::optional<Vec3> Room::appear(size_t which, const std::vector<Bot>& list, const Vec3& eye) {
+    if (!person(which) && !settings_.bots) return {};
+    const auto at = match_.appear(which, list, eye);
+    if (!at || !person(which)) return at;
+    Seat& s = seats_[which];
+    s.who.life++;
+    s.turned = s.fired = s.held = false;
+    s.shootsIn = 0;
+    load(s, bots.statsOf(s.who.gun));
+    match_.arm(which, s.who.gun);
+    return at;
+}
+
+void Room::load(Seat& s, const WeaponStats& w) {
+    s.who.bullets = w.magazine;
+    s.who.reserve = w.reserve;
+    s.who.reloads = 0;
+    s.recoil.use(&w);
+    s.recoil.reset(seed_ + tick_);
+}
+
+void Room::prepare(size_t which, Bot& b, float dt) {
+    match_.prepare(which, b, dt);
+    if (!person(which)) return;
+    Seat& s = seats_[which];
+    const RoomInput before = s.now;
+    if (!s.waiting.empty()) {
+        s.now = s.waiting.front();
+        s.waiting.pop_front();
+        s.who.done = s.now.number;
+        s.silent = 0;
+    } else {
+        // nothing came in time: a bit more of the same, without what is done once
+        s.now.jump = s.now.reload = false;
+        s.now.buys = -1;
+        if ((s.silent += dt) > kSilent) s.now.forward = s.now.side = 0, s.now.fire = false;
+    }
+    if (s.now.life != s.who.life) {
+        // still of the life before: it stays as it appeared
+        const int buys = s.now.buys;
+        s.now = {};
+        s.now.life = uint8_t(s.who.life - 1);
+        s.now.buys = buys;
+        if (!s.turned) s.now.yaw = b.yaw;
+        else s.now.yaw = before.yaw, s.now.pitch = before.pitch;
+    } else s.turned = true;
+    if (s.now.buys >= 0) {
+        s.who.gun = BotGun(s.now.buys);
+        if (!s.fired && b.gun != s.who.gun) {
+            b.gun = s.who.gun;
+            match_.arm(which, b.gun);
+            load(s, bots.statsOf(b.gun));
+        }
+    }
+    b.yaw = b.gaze = s.now.yaw;
+    b.motion.pitch = s.now.pitch;
+    b.zoomed = s.now.aim && !bots.statsOf(b.gun).zoom.empty();
+}
+
+Command Room::drive(size_t which, const Bot& b, float dt) {
+    if (!person(which)) return match_.drive(which, b, dt);
+    const RoomInput& i = seats_[which].now;
+    Command c;
+    c.yaw = i.yaw;
+    c.pitch = i.pitch;
+    c.crouch = i.crouch;
+    c.walk = i.walk;
+    if (match_.holds()) return c;
+    c.forward = i.forward;
+    c.side = i.side;
+    c.jump = i.jump;
+    return c;
+}
+
+// A kill fills the magazine, and gives some more to carry.
+void Room::slain(size_t which, int by) {
+    match_.slain(which, by);
+    if (by < 0 || size_t(by) == which || !person(size_t(by))) return;
+    Seat& s = seats_[size_t(by)];
+    const WeaponStats& w = bots.statsOf(bots.list[size_t(by)].gun);
+    s.who.bullets = w.magazine;
+    s.who.reserve = std::min(w.reserve, s.who.reserve + Deathmatch::kAmmo);
+    s.who.reloads = 0;
+}
+
+void Room::hit(size_t which, const Vec3& from, const Vec3& dir, const std::array<Was, kMostPlaces>& others) {
+    // the same three capsules the bots aim at
+    struct Capsule { Vec3 a, b; float r; int region; };
+    const WeaponStats& w = bots.statsOf(bots.list[which].gun);
+    Hit best;
+    best.dist = w.shot.range;
+    size_t who = 0;
+    for (size_t i = 0; i < bots.list.size(); i++) {
+        if (i == which || !bots.list[i].alive || !others[i].alive) continue;
+        const Was& o = others[i];
+        const Vec3 eye = o.pos + Vec3{0, 0, o.eye};
+        const Capsule body[]{{eye, eye, 13, Head}, {o.pos + Vec3{0, 0, o.height * .5f}, eye - Vec3{0, 0, 38}, 19, Body},
+            {o.pos + Vec3{0, 0, 14}, o.pos + Vec3{0, 0, o.height * .42f}, 14, Leg}};
+        for (const Capsule& c : body)
+            if (const float d = capsuleRadius(from, dir, c.a, c.b, c.r); d >= 0 && d < best.dist) best.dist = d, best.region = c.region, best.found = true, who = i;
+    }
+    BotShot t;
+    t.from = from;
+    t.dir = dir;
+    t.who = int(which);
+    t.agent = bots.list[which].agent;
+    t.gun = bots.list[which].gun;
+    t.foe = Bot::kNobody;
+    t.dist = best.dist;
+    float left = best.found ? 1.f : 0.f;
+    if (best.found && world_->raycast(from, from + dir * best.dist).found) {
+        left = 0;
+        if (bots.crosses) {
+            const BulletPath path = bots.crosses(*world_, from, dir, best.dist + 1, t.gun);
+            if (path.until >= best.dist) left = path.left(best.dist);
+        }
+    }
+    if (left > 0) {
+        best.damage = w.shot.damage.at(best.dist, best.region) * left;
+        const Hit h = bots.hitBy(int(which), who, best, dir, left < 1);
+        t.hits = int(who);
+        t.struck = from + dir * best.dist;
+        t.regionHit = best.region;
+        t.kills = h.killed;
+        t.wall = left < 1;
+    }
+    bots.shots.push_back(t);
+}
+
+void Room::shoot(size_t which, float dt) {
+    Seat& s = seats_[which];
+    Bot& b = bots.list[which];
+    const WeaponStats& w = bots.statsOf(b.gun);
+    const bool held = std::exchange(s.held, s.now.fire);
+    s.shootsIn = std::max(s.shootsIn - dt, -dt);
+    const ShotState state{.speed = horizontalSpeed(b.j) / (mov_.maxSpeed * w.speed), .onGround = b.j.onGround, .crouched = b.j.height < mov_.height - 1,
+        .aiming = b.zoomed, .onRope = b.j.rope != nullptr, .sight = b.zoomed ? 1.f : 0.f};
+    s.recoil.step(dt, state);
+    if (s.who.reloads > 0) {
+        if ((s.who.reloads -= dt) > 0) return;
+        const int more = std::min(w.magazine - s.who.bullets, s.who.reserve);
+        s.who.bullets += more;
+        s.who.reserve -= more;
+        s.who.reloads = 0;
+    }
+    if (match_.holds()) return;
+    if ((s.now.reload && s.who.bullets < w.magazine) || s.who.bullets <= 0) {
+        if (s.who.reserve > 0) {
+            s.who.reloads = std::max(.01f, w.reload.duration);
+            b.tReload = 0;
+        }
+        return;
+    }
+    if (!s.now.fire || (!w.automatic && held) || s.shootsIn > 0) return;
+    s.shootsIn += 1 / std::max(.1f, w.shot.fireRate);
+    s.who.bullets--;
+    s.fired = true;
+    b.safe = 0;
+    b.tFlash = 0;
+    b.nShot++;
+    const uint32_t most = uint32_t(settings_.mostRewind / kStep), late = tick_ - std::min(tick_, s.now.sawTick), back = std::min(late, std::min(most, tick_));
+    const auto others = past_[(tick_ - back) % kPast];
+    const Vec3 from = b.j.pos + Vec3{0, 0, b.j.eye};
+    for (const Deviation& d : s.recoil.fire(state)) {
+        const float yaw = s.now.yaw + d.lateral * kDegrees, pitch = s.now.pitch + d.vertical * kDegrees;
+        hit(which, from, {std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)}, others);
+    }
+}
+
+void Room::step() {
+    tick_++;
+    if (match_.over()) {
+        match_.reset(++seed_);
+        for (Bot& b : bots.list) b.alive = b.exists = false, b.tDeath = rules_.respawn;
+    }
+    Player nobody;
+    nobody.pos = {0, 0, -1e5f};
+    bots.rules = rules_;
+    bots.step(*world_, nobody, mov_);
+    auto& now = past_[tick_ % kPast];
+    now = {};
+    for (size_t i = 0; i < bots.list.size() && i < now.size(); i++) {
+        const Bot& b = bots.list[i];
+        now[i] = {b.j.pos, b.j.height, person(i) ? b.j.eye : bots.head(b), b.alive};
+    }
+    for (size_t i = 0; i < bots.list.size(); i++)
+        if (person(i) && bots.list[i].alive) shoot(i, kStep);
+}

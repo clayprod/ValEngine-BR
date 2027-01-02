@@ -168,6 +168,7 @@ public:
     virtual void died(size_t which) = 0;
     virtual void slain(size_t which, int) { died(which); }  // the second one: who did it, as in Bot::foe
     virtual void heard(const Vec3&) {}  // a shot of the player, from there
+    virtual bool person(size_t) const { return false; }  // that place is of somebody at some keys: it neither looks nor shoots by itself
     virtual void noise(const Vec3&) {}  // a door or a portal that the player used, there
 };
 
@@ -223,6 +224,8 @@ public:
     std::optional<float> bare;  // or standing with nothing in the hands; the value: how much it is in the air, from 0 to 1
     bool unseen = false;        // that body is not drawn
     void emptyHands(std::vector<Matrix>& bones, float yaw, float air) const;  // the arms down, and swinging with the steps
+    const WeaponStats& statsOf(BotGun g) const { return guns_[size_t(g)]; }
+    Hit hitBy(int by, size_t which, Hit a, const Vec3& dir, bool wall);  // what the bullet of a person did to another place of the list
     Hit harm(size_t which, float damage, const Vec3& dir);  // of what is not a bullet, and of what nobody is asked about
     // Before anything takes from the life of one: it may change the damage, and with found as false nothing happened.
     std::function<void(const Bot&, Hit&)> onHurt;

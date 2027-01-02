@@ -66,7 +66,8 @@ void Deathmatch::reset(unsigned seed) {
     sinceNoise_ = 99;
     noises_ = {};
     killer_ = Bot::kNobody;
-    ended_ = down_ = fired_ = took_ = planned_ = false;
+    ended_ = fired_ = took_ = planned_ = false;
+    down_ = absent_;
     sights_.assign(starts_.size(), 0);
     counted_ = 0;
     // the initial ones, shuffled; the others only where there are not enough

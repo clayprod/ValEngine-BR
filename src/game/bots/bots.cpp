@@ -875,6 +875,15 @@ void Bots::stepFallen(const World& m, const Player& player, float dt) {
     if (!fallen->lean && player.onGround) lie(*fallen, m);
 }
 
+Hit Bots::hitBy(int by, size_t which, Hit a, const Vec3& dir, bool wall) {
+    if (which >= list.size() || !list[which].alive) return {};
+    Bot& target = list[which];
+    target.j.tag(wall ? Tag::ThroughWall : Tag::Bullet);
+    hurt(target, a, dir, by, false);
+    if (a.killed) kills.push_back({by, int(which), by >= 0 ? list[size_t(by)].gun : BotGun::Vandal, a.region == Head, wall});
+    return a;
+}
+
 Hit Bots::harm(size_t which, float damage, const Vec3& dir) {
     Hit a;
     if (which >= list.size() || !list[which].alive) return a;
@@ -945,7 +954,13 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         // position can never replace the last angle that was actually visible.
         const unsigned interval = b.radiant ? (b.seesPlayer ? 1u : 2u) : 8u;
         const bool looks = (step_ + n++) % interval == 0;
-        if (rules.everyone) {
+        const bool person = pilot && pilot->person(which);
+        if (person) {
+            b.safe = std::max(0.f, b.safe - dt);
+            b.foe = Bot::kNobody;
+            b.aware = b.knew = b.seesPlayer = b.shooting = false;
+            b.guesses = b.tCalled = b.tSees = 0;
+        } else if (rules.everyone) {
             b.safe = std::max(0.f, b.safe - dt);
             if (!mayFight(b, b.foe, player)) {
                 b.foe = Bot::kNobody;
@@ -974,7 +989,7 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         const Vec3 foeEye = foe.pos + Vec3{0, 0, foe.eye};
         b.ant = b.j;
         b.before = b.motion;
-        suspect(b, m, foe, dt);
+        if (!person) suspect(b, m, foe, dt);
         if (pilot) pilot->prepare(which, b, dt);
         else b.zoomed = isSniper(b.gun) && b.seesPlayer && b.aware;
         const WeaponStats& w = guns_[size_t(b.gun)];
@@ -982,7 +997,8 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
             b.loaded = b.gun;
             b.magazine = w.magazine;
         }
-        if (b.dazed > 0) {
+        if (person) b.tFlash += dt;
+        else if (b.dazed > 0) {
             b.dazed -= dt;
             b.tFlash += dt;
             b.shooting = false;
