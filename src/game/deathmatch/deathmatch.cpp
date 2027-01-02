@@ -332,8 +332,8 @@ bool Deathmatch::plan(Actor& a, const Bot& b) {
     const auto goes = [&](const Vec3& to, float most) {
         const Vec3 d = to - b.j.pos;
         SpikeRun run;
-        if (!run.begin(ways_->walk(*world_, b.j.pos, to, most), std::atan2(d.y, d.x))) return false;
-        a.run = run;
+        if (!run.begin(*ways_, *world_, ways_->begin(b.j.pos, to, most), std::atan2(d.y, d.x))) return false;
+        a.run = std::move(run);
         return true;
     };
     if (std::exchange(a.chases, false) && goes(b.guess, kFollows)) return true;
@@ -460,6 +460,8 @@ Command Deathmatch::drive(size_t which, const Bot& b, float dt) {
     if (!a.run) {
         if ((a.rests -= dt) > 0 || !b.j.onGround || !plan(a, b)) return still;
     }
+    constexpr unsigned kEach = 8;  // steps: what is ahead of each one is looked at little by little, all at once it would be seen in the frame
+    if (a.run->looks() && a.step % kEach == which % kEach) a.run->look();
     Command c = a.run->move(b, dt);
     c.walk |= a.quiet;
     return c;
