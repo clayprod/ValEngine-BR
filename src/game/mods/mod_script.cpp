@@ -1582,6 +1582,10 @@ bool ModScript::call(int values, int results) {
         depth_--;
         fail("it took too long: more than " + std::to_string(int(limit * 1000)) + " ms in one call");  // and its Lua is not used again
         return false;
+    } catch (const std::exception& x) {  // of our own code, such as a name Windows cannot write; after it, its Lua is not used again either
+        depth_--;
+        fail(x.what());
+        return false;
     }
     depth_--;
     if (r == LUA_OK) return true;

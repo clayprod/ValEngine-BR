@@ -7,6 +7,7 @@
 #include <cmath>
 #include <fstream>
 #include <sstream>
+#include <system_error>
 
 namespace fs = std::filesystem;
 
@@ -160,7 +161,12 @@ fs::path modPath(const fs::path& folder, const std::string& name) {
     for (const std::string& part : split(name, '/'))
         if (part.empty() || part.back() == '.' || part[0] == '.') return {};
     std::error_code e;
-    const fs::path file = folder / fs::path(std::u8string(name.begin(), name.end()));
+    fs::path file;
+    try {
+        file = folder / fs::path(std::u8string(name.begin(), name.end()));
+    } catch (const std::system_error&) {  // it is not UTF-8, as in a main.lua saved with another encoding
+        return {};
+    }
     // a link inside the folder could still lead out of it
     const fs::path home = fs::weakly_canonical(folder, e), real = fs::weakly_canonical(file, e);
     const fs::path way = real.lexically_relative(home);

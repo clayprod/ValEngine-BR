@@ -254,7 +254,8 @@ void ModBridge::mouse(float& x, float& y, int& wheel) {
 
 // Read once, and kept until the mod goes; null when it cannot be played.
 SoundEvent* ModBridge::soundOf(const ModFile& who, const std::filesystem::path& file) {
-    const std::string key = "mod:" + who.id + ':' + file.string();
+    const std::u8string path = file.u8string();  // string() fails with letters that are not in the code page of Windows
+    const std::string key = "mod:" + who.id + ':' + std::string(path.begin(), path.end());
     if (const auto known = sounds_.find(key); known != sounds_.end()) return known->second.get();
     SoundVoice v;
     v.variations.resize(1);
