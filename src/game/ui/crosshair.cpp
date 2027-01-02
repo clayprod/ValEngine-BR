@@ -1,4 +1,5 @@
 #include "game/ui/crosshair.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -156,7 +157,7 @@ bool parseCode(const std::string& text, Crosshair& c, std::string& error, bool l
             p.back() += q;
     if (p.size() > 1 && p.back().empty()) p.pop_back();
     if (p[0] != "0") {
-        error = "The code must start with 0";
+        error = tr("The code must start with 0");
         return false;
     }
     Crosshair n;
@@ -169,7 +170,7 @@ bool parseCode(const std::string& text, Crosshair& c, std::string& error, bool l
             s = p[i][0];
             skips = false;
             if (!views.insert(s).second) {
-                error = "Section " + p[i] + " appears twice";
+                error = tr("Section ") + p[i] + tr(" appears twice");
                 return false;
             }
             i++;
@@ -186,7 +187,7 @@ bool parseCode(const std::string& text, Crosshair& c, std::string& error, bool l
             continue;
         }
         if (i + 1 >= p.size() || p[i].empty()) {
-            error = "Incomplete code near \"" + p[i] + "\"";
+            error = tr("Incomplete code near \"") + p[i] + "\"";
             return false;
         }
         Reading l;
@@ -195,7 +196,7 @@ bool parseCode(const std::string& text, Crosshair& c, std::string& error, bool l
         section(l, s, n);
         if (!l.found) n.others.push_back({std::string(1, s) + ":" + p[i], p[i + 1]});
         else if (!l.suits && !loose) {
-            error = "Invalid value: " + p[i] + ";" + p[i + 1];
+            error = tr("Invalid value: ") + p[i] + ";" + p[i + 1];
             return false;
         }
         loadedOnes.insert(std::string(1, s) + p[i]);

@@ -90,6 +90,10 @@ void App::stepAbilities(const Command& c) {
         return next;
     }());
     if (!alive || defuse.since >= 0 || (drill && drill->holds())) in = {};
+    if (player.rope) {  // Debuff_RopeAscender: no abilities
+        in = {};
+        in.leaves = true;
+    }
     in.eye = player.pos + Vec3{0, 0, player.eye};
     in.look = {std::cos(yaw) * std::cos(pitch), std::sin(yaw) * std::cos(pitch), std::sin(pitch)};
     in.moves = c;

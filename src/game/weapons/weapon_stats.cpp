@@ -72,7 +72,7 @@ WeaponStats WeaponStats::assemble(const Table& t) {
         e.recovery = curve(p + names::kStatReturn);
         e.descent = curve(p + names::kStatMovementDescent);
         e.descentSum = num(p + names::kStatMovementDescentSum, 0);
-        for (size_t i = 0; i < 4; i++) e.movement[i] = curve(p + names::kStatMovement + char('0' + i));
+        for (size_t i = 0; i < e.movement.size(); i++) e.movement[i] = curve(p + names::kStatMovement + char('0' + i));
         e.aError = fit(p + names::kStatError);
         e.aVertical = fit(p + "vertical");
         e.aLateral = fit(p + "lateral");

@@ -9,6 +9,17 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 
 UiState ui;
 
+// UI strings are UTF-8. Some native error messages still arrive in the system code page.
+std::wstring windowText(const std::string& text) {
+    if (text.empty()) return {};
+    std::wstring result(text.size(), L'\0');
+    const int length = int(text.size());
+    int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, result.data(), length);
+    if (!n) n = MultiByteToWideChar(CP_ACP, 0, text.data(), length, result.data(), length);
+    result.resize(size_t(n));
+    return result;
+}
+
 static LRESULT CALLBACK windowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     // Releasing a key or button always goes to the interface: if the window closed before that (Esc, click on the weapon), it
     // thought the key was still down and the search erased or swallowed what was typed.

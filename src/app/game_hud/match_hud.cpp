@@ -1,5 +1,6 @@
 // The top of the screen (GameInfoHUD) and the scoreboard (scoreboardContent) of the game.
 #include "app/game_hud/game_hud.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -104,8 +105,8 @@ void GameHud::drawBoard(const Board& board) {
     const float shown = board.alive ? 1 : .5f, middle = row + kCard / 2;
     const HudColor mine = kMe.faded(shown), text = kText.faded(shown);
     art.image(art.find("face:" + board.face), {left + 1, row}, {kCard, kCard - 1}, kWhite.faded(shown));
-    const ImVec2 title = art.measure(HudArt::Medium, 9, "NAME", kTitleSpacing), name = art.measure(HudArt::Medium, 12, board.name);
-    art.centered(HudArt::Medium, 9, {left + 77 + title.x / 2, top + kHead / 2}, "NAME", kWhite, kNone, kTitleSpacing);
+    const ImVec2 title = art.measure(HudArt::Medium, 9, tr("NAME"), kTitleSpacing), name = art.measure(HudArt::Medium, 12, board.name);
+    art.centered(HudArt::Medium, 9, {left + 77 + title.x / 2, top + kHead / 2}, tr("NAME"), kWhite, kNone, kTitleSpacing);
     art.centered(HudArt::Medium, 12, {left + 75 + name.x / 2, middle}, board.name, mine);
     float x = left + kColumns;
     bool dark = false;
@@ -133,7 +134,7 @@ void GameHud::drawBoard(const Board& board) {
 void GameHud::drawVersion(const std::string& version) {
     constexpr HudColor kVersion{.156f, .156f, .156f};
     if (version.empty()) return;
-    const std::string text = "Client Version: " + version;
+    const std::string text = tr("Client Version: ") + version;
     const ImVec2 size = art.measure(HudArt::Regular, 10, text);
     art.text(HudArt::Regular, 10, {art.width() - 51 - size.x, 1066 - size.y / 2}, text, kVersion);
 }

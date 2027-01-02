@@ -159,6 +159,7 @@ bool Bots::spawn(Bot& b, const World& m, const Player& player) {
     auto appear = [&](const Vec3& p) {
         const int last = b.agent;
         b = {};
+        if (uses) uses->appeared(size_t(&b - list.data()));
         b.agent = last;
         dress(b);
         b.j.pos = p + Vec3{0, 0, 2};
@@ -544,6 +545,29 @@ void Bots::aim(Bot& b, const World& m, const Player& player, float dt) {
     }
 }
 
+// Shoots the door that is in its way. Who reads the shots takes the life of the door.
+void Bots::breakIn(Bot& b, const MapUse::Did& did, float dt) {
+    b.tBreaks = std::max(0.f, b.tBreaks - dt);
+    if (did.breaks < 0) return;
+    const Vec3 from = b.j.pos + Vec3{0, 0, head(b)}, d = did.at - from;
+    b.yaw += std::clamp(turnTo(b.yaw, std::atan2(d.y, d.x)), -9 * dt, 9 * dt);
+    if (b.tBreaks > 0 || b.magazine <= 0) return;
+    const WeaponStats& w = guns_[size_t(b.gun)];
+    BotShot t;
+    t.from = from;
+    t.who = int(&b - list.data());
+    t.agent = b.agent;
+    t.gun = b.gun;
+    t.dist = norm(d);
+    t.dir = d * (1 / std::max(1.f, t.dist));
+    t.part = did.breaks;
+    t.damage = w.shot.damage.at(t.dist, Body) * float(w.shot.pellets);
+    shots.push_back(t);
+    b.tFlash = 0;
+    b.tBreaks = 1 / std::max(.1f, w.shot.fireRate);
+    if (--b.magazine <= 0) reload(b);
+}
+
 // Where the bot looks: always ahead, the way it appeared. Only one that shoots back turns to the player, after seeing, hearing or
 // being hit by them, and it stays that way when it loses them.
 void Bots::watch(Bot& b, const Vec3& eye, float dt) {
@@ -671,6 +695,15 @@ std::vector<OtherBody> Bots::bodies(const Bot* less) const {
     return r;
 }
 
+void Bots::stepFallen(const World& m, const Player& player, float dt) {
+    if (!fallen) return;
+    fallen->before = fallen->motion;
+    fallen->ant = fallen->j;
+    fallen->motion.death = fallen->tDeath += dt;
+    fallen->j.pos = player.pos;
+    if (!fallen->lean && player.onGround) lie(*fallen, m);
+}
+
 void Bots::step(const World& m, const Player& player, const MovementSettings& mov, float dt) {
     const Vec3 eye = player.pos + Vec3{0, 0, player.eye};
     step_++;
@@ -682,13 +715,7 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         list.emplace_back();
         list.back().tDeath = rules.respawn;
     }
-    if (fallen) {
-        fallen->before = fallen->motion;
-        fallen->ant = fallen->j;
-        fallen->motion.death = fallen->tDeath += dt;
-        fallen->j.pos = player.pos;
-        if (!fallen->lean && player.onGround) lie(*fallen, m);
-    }
+    stepFallen(m, player, dt);
     if (pilot) pilot->tick(dt);
     for (Bot& b : list) {
         const size_t which = size_t(&b - list.data());
@@ -738,6 +765,18 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         c.yaw = b.yaw;
         if (pilot) c = pilot->drive(which, b, dt);
         else walk(b, m, eye, looks, dt, c);
+        if (uses) {
+            const MapUse::Did did = uses->step(which, b.j, b.yaw, c, m, !b.fights(), dt);
+            b.busy = did.busy;
+            if (did.took) {
+                b.ant = b.j;
+                b.gaze = b.yaw;
+                b.motion.look = b.motion.feet = b.yaw;
+                b.before = b.motion;
+                crossings.push_back({did.took, b.j.pos, b.yaw});
+            }
+            breakIn(b, did, dt);
+        }
         auto others = bodies(&b);
         others.push_back({player.pos, player.height});
         MovementSettings own = mov;

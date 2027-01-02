@@ -86,12 +86,19 @@ public:
     // part: which one of those that movePart moves; -1: it never does
     void add(const Vec3& a, const Vec3& b, const Vec3& c, int who = 0, int surface = 0, int part = -1);
     void expect(size_t more) { tri_.reserve(tri_.size() + more); }  // before adding many
+    // What a line down finds first, of the surfaces that have a type (MapCpu::steps). untyped: it only found ones that have none.
+    static constexpr int kUntyped = 255;
+    RayHit stepUnder(Vec3 from, Vec3 until, int untyped) const;
+    bool any() const { return !tri_.empty(); }
     void prepare();  // who: 0 blocks everything, 1 only the player (invisible wall), 2 only bullets and sight
     // call after the last add
     GroundContact deeper(Vec3 pes, float radius, float height) const;  // standing capsule
     // t from 0 to 1. Normal: what stops bullets and sight; withInvisible: what stops the player
     RayHit raycast(Vec3 from, Vec3 until, bool withInvisible = false) const;
-    void movePart(int part, float up, bool gone);  // up: from where its triangles were added
+    void partReaches(int part, const Vec3& way);  // the farthest it goes, before prepare; up and down needs no warning
+    // by: from where its triangles were added, after turning (radians) around its hinge
+    void movePart(int part, const Vec3& by, bool gone, float turn = 0);
+    void partTurns(int part, const Vec3& hinge);  // it turns around the vertical line there, before prepare
     std::vector<Stretch> through(Vec3 from, Vec3 until) const;  // every solid that stops bullets, by the order of its start
     // What hides without stopping anything: smoke. Whoever is inside one, or looks into it, sees only a little way.
     struct Veil { Vec3 center; float radius = 0; };
@@ -110,8 +117,14 @@ private:
     };
 
     struct Part {
-        float up = 0;
-        bool gone = false;
+        Vec3 by, reach, hinge;
+        bool gone = false, turns = false;
+        float cos = 1, sin = 0;
+        // from the map to where its triangles are, and back
+        Vec3 inwards(const Vec3& d) const { return turns ? Vec3{d.x * cos + d.y * sin, d.y * cos - d.x * sin, d.z} : d; }
+        Vec3 outwards(const Vec3& d) const { return turns ? Vec3{d.x * cos - d.y * sin, d.y * cos + d.x * sin, d.z} : d; }
+        Vec3 inside(const Vec3& p) const { return turns ? inwards(p - by - hinge) + hinge : p - by; }
+        Vec3 outside(const Vec3& p) const { return turns ? outwards(p - hinge) + hinge + by : p + by; }
     };
 
     void joinBodies();

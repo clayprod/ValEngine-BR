@@ -22,6 +22,7 @@ namespace {
     bool isOn(const char* name) { return env(name).starts_with('1'); }
 
     void readEnvironment(TestOptions& t) {
+        t.language = env("VAL_LANGUAGE");
         t.visible = isOn("VAL_SHOW");
         t.fullscreen = isOn("VAL_FULLSCREEN");
         sscanf_s(env("VAL_RESOLUTION").c_str(), "%f %f", &t.resolution[0], &t.resolution[1]);
@@ -75,6 +76,9 @@ namespace {
         t.tab = int(number("VAL_TAB", -1));
         t.subtab = int(number("VAL_SUBTAB"));
         t.collection = env("VAL_COLLECTION");
+        wchar_t query[192]{};
+        const DWORD length = GetEnvironmentVariableW(L"VAL_SKIN_SEARCH", query, 192);
+        if (length && length < 192) t.skinSearch = query;
         t.toggle = !env("VAL_TOGGLE").empty();
         t.update = isOn("VAL_UPDATE");
         t.updateFrom = env("VAL_UPDATE_FROM");
@@ -121,12 +125,14 @@ Options readOptions() {
         o.map = argv[2];
         if (argc >= 5 && std::wstring(argv[3]) == L"--drill") o.drill = argv[4];
     }
+    o.preview = (argc == 2 && std::wstring(argv[1]) == L"--preview") || (t.on && o.map == L"--preview");
+    if (o.preview) o.map.clear();  // use the same built-in room as a test without a map
     LocalFree(argv);
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     o.exe = exe;
     // the data is next to the folder of the application
-    if (o.map.empty() && !t.on) o.map = (o.exe.parent_path().parent_path() / L"data" / L"Menu.map").wstring();
+    if (o.map.empty() && !t.on && !o.preview) o.map = (o.exe.parent_path().parent_path() / L"data" / L"Menu.map").wstring();
     std::ifstream(o.exe.parent_path() / "version.txt") >> o.version;
     return o;
 }

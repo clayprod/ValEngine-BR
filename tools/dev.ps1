@@ -142,6 +142,12 @@ function Copy-Version([string]$from, [string]$to, [string]$there) {
     elseif ([IO.File]::Exists("$there.version")) { [IO.File]::WriteAllText("$to.version", "1`n") }
 }
 
+# The number a file was read with. The sounds of the surfaces have a single one, on their list.
+function Get-Number([string]$folder, [string]$p) {
+    $file = if ($p -like 'surfaces\*') { "$folder\surfaces\list.txt.version" } else { "$folder\$p.version" }
+    if ([IO.File]::Exists($file)) { [int][IO.File]::ReadAllText($file) } else { 1 }
+}
+
 function Update-Copy {
     # each folder has its own chunks: a link to the folder of the other would let a cleanup here delete the ones there
     if ((Test-Path "$copy\chunks") -and (Get-Item "$copy\chunks").LinkType) { [IO.Directory]::Delete("$copy\chunks") }
@@ -211,8 +217,12 @@ function Publish-Build {
     $theirs = Get-Files $data; $mine = Get-Files $copy; $known = Read-List
     foreach ($p in $mine.Keys) {
         if ($p -like '*.version' -or $p -match $ownedByPlayer -or $mine[$p] -eq $theirs[$p] -or $mine[$p] -eq $known[$p]) { continue }
+        # the game reads an old map again by itself, when it is clicked
+        if ($p -match '^[^\\]+\.(map|air|amb)$') { continue }
         # a skin the player deleted, or read again since, stays that way: the game reads the missing ones when they are chosen
         if ($p -like 'skins\*' -and (!$theirs[$p] -or [long]($theirs[$p] -split ' ')[1] -ge [long]($mine[$p] -split ' ')[1])) { continue }
+        # the game has already read a newer one there
+        if ($theirs[$p] -and (Get-Number $data $p) -gt (Get-Number $copy $p)) { continue }
         Copy-Light "$copy\$p" "$staging\data\$p"
         Copy-Version "$copy\$p" "$staging\data\$p" "$data\$p"
         "data: $p"

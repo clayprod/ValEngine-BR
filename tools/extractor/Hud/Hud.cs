@@ -80,6 +80,8 @@ static class Hud {
         }
         images.Add(("gun:Knife", "/Game/UI/Screens/Shared/Icons/Weapons/icons/TX_Hud_Knife_Standard"));
         images.Add(("kill:Knife", Panels + "KillCallout/assets/TX_Hud_Knife_Standard_S"));
+        // the icon of DmgType_FallDamage
+        images.Add(("kill:Fall", Stats.Package(Stats.Value(Stats.Inheritance(Stats.Standard(game, "/Game/DamageTypesShared/DmgType_FallDamage")), "KillIcon.Texture"))!));
         foreach (var (file, feed, icon) in Weapon.Faces(game)) {
             images.Add(("agent:" + file, feed));
             images.Add(("face:" + file, icon));

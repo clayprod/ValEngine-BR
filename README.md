@@ -36,7 +36,7 @@ Depois de um patch do VALORANT, se aparecer que os arquivos não puderam ser lid
 - 470 drills em 13 mapas: pre-aim, off angles, cantos, regiões, retake e mira
 - bots parados nos drills de pre-aim, e sorteio das posições pela frequência com que são usadas
 - modo Arena, com bots que andam, pulam, agacham e renascem
-- cordas, tirolesas e os portais da Bind
+- MSAA, filtro anisotrópico e raio-x (tecla H)
 - Rhythm com pontuação no estilo do osu!, cinco níveis por música e importação direta de mapas do osu!
 - 96 treinos prontos da Ascent em sequência (Play, Drills), bots Radiant mais naturais e novos fundos do Skins Range, de luucabg
 - troca de arma pela roda do mouse, de Axikop
@@ -54,7 +54,7 @@ No menu também dá para criar uma a partir de qualquer MP4, ou copiar pastas de
 ## Publicar uma versão
 
 1. Suba o número em `VERSION` (o último é sempre maior que o anterior) e faça o commit.
-2. `git tag v1.17.05` e `git push origin main v1.17.04`. O GitHub compila, testa, monta o instalador e publica.
+2. `git tag v1.24.03` e `git push origin main v1.24.03`. O GitHub compila, testa, monta o instalador e publica.
 
 Num patch do VALORANT, troque antes o segredo `VAL_AES_KEY` e a variável `VAL_GAME` (por exemplo `13.11`) em Settings, Secrets and variables, Actions.
 

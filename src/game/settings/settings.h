@@ -1,7 +1,9 @@
 #pragma once
 #include "game/ui/crosshair.h"
+#include "game/ui/language.h"
 #include "game/player/movement.h"
 #include "game/settings/keys.h"
+#include <filesystem>
 #include <string>
 
 inline constexpr size_t kMaxCrosshairs = 15;
@@ -10,6 +12,7 @@ enum class RangeBackground { Original, Dark, White, Black, Practice, Green, Imag
 
 struct Settings {
     static constexpr MovementSettings mov{};  // game values, not editable
+    Language language = Language::English;
     // same as in the game: see degreesPerCount. adsSens and scopeSens multiply the sensitivity while aiming
     float sens = 0.4f, adsSens = 1, scopeSens = 1;
     Keys keys;
@@ -40,7 +43,7 @@ struct Settings {
     float loopKills = 0;  // 1: the kills of the round go from 1 to 5, the ace, and start again
     float endlessAbilities = 0;  // 1: using an ability does not spend it
     float leftHanded = 0;  // the hand that holds the weapons: 0 the right one, 1 the left one
-    float autoEquip = 1;  // which weapon comes back after the spike or an ability: 0 the most recent one, 1 the strongest
+    float autoEquip = 0;  // which weapon comes back after the spike or an ability: 0 the most recent one (as the game comes, on PC), 1 the strongest
     float botsArmor = 1, botsShoot = 1, botsHitboxes = 0;
     float narration = 1;  // the announcer and the agents speak
     float killBanner = 1, skull = 1;
@@ -59,5 +62,5 @@ struct Settings {
     bool botsNear = false;
 };
 
-bool loadSettings(Settings& a, const std::string& file);
-bool saveSettings(const Settings& a, const std::string& file);
+bool loadSettings(Settings& a, const std::filesystem::path& file);
+bool saveSettings(const Settings& a, const std::filesystem::path& file);

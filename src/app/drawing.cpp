@@ -22,7 +22,7 @@ void App::renderWorld(bool advance) {
     const Vec3& sun = level.map.sun;
     // the built-in rooms reflect what the weapons do
     ID3D11ShaderResourceView* reflection = level.hasMap ? scene.reflection() : weapon.reflection();
-    if (botsActive())
+    if (botsActive() || (bots.fallen && botRenderer.isReady()))
         botRenderer.draw(renderer, bots, drawAlpha, view, light, level.world(), sun, level.hasSun(), level.air, reflection, advance ? dt : 0.f);
     const Vec3 air = level.air.at(view.eye - Vec3{0, 0, AirLight::kBelowEyes});
     impacts.draw(renderer, view, light, air, sunVisible, sun, reflection, advance ? dt : 0.f);

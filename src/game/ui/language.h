@@ -1,0 +1,38 @@
+// UI text only. Keep asset names, file formats and user text in their original form.
+#pragma once
+#include <cstring>
+#include <span>
+#include <string>
+#include <string_view>
+
+// The menu uses this order. Preferences use locale codes.
+enum class Language { English, Chinese, Count };
+
+struct Translation {
+    const char *key, *text;
+};
+
+struct Locale {
+    const char *code, *name;
+    std::span<const Translation> labels;
+};
+
+const Locale& localeInfo(Language choice);
+Language languageFor(std::string_view tag);
+void setLanguage(Language choice);
+bool inEnglish();
+bool inChinese();
+
+// An untranslated label keeps its English spelling and lifetime.
+const char* tr(const char* english);
+std::string trCount(const char* english, int count);
+std::string doorPrompt(int seconds);
+inline std::string tr(const std::string& english) { return tr(english.c_str()); }
+
+// Text inputs have a byte limit. Never split a UTF-8 character in a longer imported name.
+template<size_t N> void copyLabel(char (&buffer)[N], const std::string& text) {
+    size_t n = text.size() < N ? text.size() : N - 1;
+    while (n && n < text.size() && (text[n] & 0xC0) == 0x80) n--;
+    std::memcpy(buffer, text.data(), n);
+    buffer[n] = 0;
+}

@@ -32,6 +32,7 @@ public:
     enum Face { Regular, Medium, Bold, Light, Title, kFaces };
     static std::shared_ptr<const HudPack> read(ID3D11Device* d, const std::filesystem::path& file, std::string& error);  // null: it cannot
     void use(std::shared_ptr<const HudPack> pack);  // once, with ImGui open
+    void loadFonts();  // after changing the interface language between frames
     bool ready() const { return pack_ != nullptr; }
     const HudImage* find(const std::string& name) const;
 

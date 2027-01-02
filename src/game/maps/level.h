@@ -7,8 +7,6 @@
 #include "engine/render/renderer.h"
 #include "game/drills/drill.h"
 #include "game/player/movement.h"
-#include "game/maps/teleporters.h"
-#include "game/player/ropes.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -35,9 +33,6 @@ struct Level {
     std::wstring file;  // empty when nothing was requested on the command line
     bool hasMap = false;  // true: drawn from map; false: drawn from blocks
     MapCpu map;
-    std::vector<Rope> ropes;
-    std::vector<Teleporter> teleporters;
-    World puddles;  // what is wet on the ground
     AirLight air;  // what lights weapons and people
     std::vector<Block> blocks;
     std::vector<GlassBox> glass;  // drawn over the map
@@ -65,4 +60,4 @@ void buildLevel(Level& level, const std::wstring& request);
 void setRoomGeometry(Level& level, bool alpine);
 // Reads the .map file. The drawing data (textures, meshes, pieces) can be dropped once the scene has it.
 bool loadLevelFile(Level& level, std::string& error);
-void startFromMap(Level& level);  // the player spawns at the first spawn point of the map
+void startFromMap(Level& level);  // the player spawns at the first spawn point of the map, which is of the defenders

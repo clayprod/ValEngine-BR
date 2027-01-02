@@ -1,6 +1,7 @@
 // Bots: where they spawn, how they move, where each bullet hits and how much life it takes. Independent of window and video.
 #pragma once
 #include "game/bots/bot_pose.h"
+#include "game/maps/map_use.h"
 #include "game/player/footsteps.h"
 #include "game/weapons/penetration.h"
 #include "game/weapons/weapon_stats.h"
@@ -70,6 +71,8 @@ struct Bot {
     // what a pilot decides
     bool holdsFire = false, zoomed = false, dozes = false;  // dozes: notices nobody
     bool defuses = false;  // the spike, with the device in its hands
+    bool busy = false;  // on a rope, or with a door in the way: it is not stuck
+    float tBreaks = 0;  // seconds until its next shot at that door
     float nods = 0;  // while it looks where the pilot says, how far up or down
     float ready = 1;  // lifelike: times the reaction, by how far off the aim was when it saw the player
     bool radiant = false;  // current skill, also available to the drill pilot
@@ -107,6 +110,7 @@ struct BotShot {
     int who = 0, agent = -1;  // place in Bots::list; as in Bot
     BotGun gun = BotGun::Vandal;
     Vec3 dir;
+    int part = -1;  // shot at this part of the map, which was in its way, and not at the player
     bool wall = false, blind = false;  // hit through a wall; shot at who it does not see
 };
 
@@ -127,6 +131,7 @@ public:
     virtual bool arrived(size_t which, const Bot& b) = 0;  // true: it vanishes, to appear somewhere else
     virtual void died(size_t which) = 0;
     virtual void heard(const Vec3&) {}  // a shot of the player, from there
+    virtual void noise(const Vec3&) {}  // a door or a portal that the player used, there
 };
 
 class Bots {
@@ -140,6 +145,7 @@ public:
         list.clear();
         shots.clear();
         steps.clear();
+        crossings.clear();
         time_ = 0;
     }
 
@@ -164,6 +170,7 @@ public:
     std::vector<Bot> list;
     // The body the player leaves when it dies. dir: of the bullet; body: as in Bot. It falls until rise.
     void fall(const Player& player, float yaw, float pitch, BotGun gun, int region, const Vec3& dir, int agent, int body);
+    void stepFallen(const World& m, const Player& player, float dt);
     void rise() { fallen.reset(); }
     std::optional<Bot> fallen;
     Vec3 waist(const Bot& b, float k = 1) const;
@@ -171,6 +178,9 @@ public:
     BotRules rules;
     // How each weapon goes through walls; without it the first one stops the bullet.
     std::function<BulletPath(const World&, const Vec3& from, const Vec3& dir, float range, BotGun)> crosses;
+    struct Crossing { const PortalCpu* portal; Vec3 out; float yaw; };
+    std::vector<Crossing> crossings;  // the same for the portals that took one
+    MapUse* uses = nullptr;  // of the map they are in
     BotPilot* pilot = nullptr;  // empty: they move by the rules
     BotSkeleton skeleton;
     size_t points() const { return points_.size(); }
@@ -192,6 +202,7 @@ private:
     float reloadTime(BotGun g) const;  // seconds until it shoots again
     float reloadClipTime(const Bot& b) const;  // where the clip of the reload is
     void fire(Bot& b, const World& m, const Player& player, const Vec3& from, const Vec3& dir, float away);
+    void breakIn(Bot& b, const MapUse::Did& did, float dt);
     bool spawn(Bot& b, const World& m, const Player& player);
     BotPose pose_;
     size_t head_ = 0, waist_ = 0;  // bones

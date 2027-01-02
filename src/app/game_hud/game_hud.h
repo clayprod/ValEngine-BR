@@ -97,6 +97,7 @@ public:
     void drawKills();
     // Of what is at hand. place: where a point of the panel, in units from its center, is on the screen
     void drawDefuse(int key, float progress);  // progress: from 0 to 1, or below 0 while it can be done and is not
+    void drawUse(int key, const std::string& what);  // on the screen
     void drawUse(int key, const std::string& what, bool ready, const std::function<ImVec2(ImVec2)>& place);
     void drawTop(const Top& top);
     void drawBoard(const Board& board);

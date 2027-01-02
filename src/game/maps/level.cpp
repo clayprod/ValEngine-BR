@@ -1,6 +1,5 @@
 #include "game/maps/level.h"
 #include "game/maps/alpine_range.h"
-#include "engine/assets/puddles.h"
 #include "game/maps/arena_scene.h"
 #include <cmath>
 #include <filesystem>
@@ -128,37 +127,21 @@ void setRoomGeometry(Level& level, bool alpine) {
     level.blocksWorld = std::move(world);
 }
 
-// They have no place of their own in the file: they are known by the name of their drawing.
-std::vector<Rope> ropesOf(const MapCpu& map) {
-    std::vector<Rope> ropes;
-    for (const PieceCpu& p : map.pieces) {
-        const MeshCpu& mesh = map.meshes[size_t(p.mesh)];
-        if (mesh.name.find("Ascender_0_Cable") == std::string::npos && mesh.name.find("_ZipRope") == std::string::npos) continue;
-        std::vector<Vec3> corners;
-        for (const Vertex& v : mesh.v)
-            corners.push_back({v.p.x * p.m[0] + v.p.y * p.m[4] + v.p.z * p.m[8] + p.m[12], v.p.x * p.m[1] + v.p.y * p.m[5] + v.p.z * p.m[9] + p.m[13],
-                v.p.x * p.m[2] + v.p.y * p.m[6] + v.p.z * p.m[10] + p.m[14]});
-        if (Rope r = ropeThrough(corners); !r.path.empty()) ropes.push_back(std::move(r));
-    }
-    return ropes;
-}
-
 bool loadLevelFile(Level& level, std::string& error) {
     level.hasMap = loadMap(level.file, level.map, error);
     if (level.hasMap && level.isArena) arenaScene(level);
     else if (level.hasMap && level.isBackdrop) placeSky(level.map);
     else if (level.hasMap && level.air.load(std::filesystem::path(level.file).replace_extension(L".air").wstring()))
         level.air.scale(level.map.indirectLight);
-    if (level.hasMap && !level.isBackdrop) {
-        level.puddles = findPuddles(level.map);
-        level.ropes = ropesOf(level.map);
-        level.teleporters = teleportersOf(std::filesystem::path(level.file).stem().string());
-    }
     return level.hasMap;
 }
 
 void startFromMap(Level& level) {
     if (level.map.spawnPoints.empty()) return;
-    level.start.pos = level.map.spawnPoints[0].pos;
+    // they stand a little over the floor
+    constexpr float kOver = 50, kUnder = 300;
+    Vec3& at = level.start.pos = level.map.spawnPoints[0].pos;
+    if (const RayHit floor = level.world().raycast(at + Vec3{0, 0, kOver}, at - Vec3{0, 0, kUnder}, true); floor.found)
+        at.z += kOver - (kOver + kUnder) * floor.t;
     level.startYaw = level.map.spawnPoints[0].yaw;
 }

@@ -91,7 +91,6 @@ void App::drillKills() {
 
 void App::backToStart() {
     dropDefuse(false);
-    rope.letGo();
     player = previousPlayer = shown = level.start;
     yaw = level.startYaw;
     pitch = 0;
@@ -262,6 +261,7 @@ void App::die(int region, const Vec3& dir) {
     if (usesAbilities()) abilities->drop();
     const AgentBody* body = botRenderer.agents.at(AgentPool::kPlayer);
     bots.fall(player, yaw, pitch, gunInHand(), region, dir, body ? AgentPool::kPlayer : -1, body ? body->body : 0);
+    if (!body) bots.fallen->exists = false;  // still loading: nobody, and not the body of a bot
     Weapon::match.inRound = 0;  // another life, another round
 }
 
@@ -272,6 +272,10 @@ void App::suffer(const Vec3& eye) {
         if (hasSound)
             sound.playDistant(botRenderer.shot[size_t(b.gun)], botRenderer.curves[int(b.gun)], n, sideOf(b.from, eye),
                 surfaceSounds.shotMuffle(detourTo(b.from, eye)));
+        if (b.part >= 0) {
+            parts.damage(b.part, b.damage);
+            continue;
+        }
         measures.shotsAgainst++;
         if (!botRenderer.isSilenced(b.gun)) gameHud.danger(b.who, b.from, time);
         // who shoots without seeing leaves its marks on the wall: they say where the shots come through

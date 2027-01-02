@@ -1,5 +1,6 @@
 #include "app/file_picker.h"
 #include "app/window.h"
+#include "game/ui/language.h"
 #include <chrono>
 #include <shobjidl.h>
 #include <wrl/client.h>

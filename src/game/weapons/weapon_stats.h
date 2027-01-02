@@ -38,7 +38,7 @@ struct Fit4 {
 struct Stability {
     bool exists = false;
     Curve falloff, error, vertical, lateral, recovery, descent;
-    std::array<Curve, 4> movement;
+    std::array<Curve, 5> movement;  // walking, running, in the air, crouched and on a rope
     Fit4 aError, aVertical, aLateral;
     Per4 power{1, 1, 1, 1}, stateSwap{1, 1, 1, 1};
     float fixedReturn = 0, swapChance = 0, bulletSwap = 0, swapTime = .1f, descentSum = 0, climb = 1e6f, tap = 1000,

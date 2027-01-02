@@ -227,6 +227,8 @@ void arenaGround(Level& level) {
 
 void arenaScene(Level& level) {
     MapCpu& map = level.map;
+    // nothing of the map works here
+    map.parts.clear(), map.ropes.clear(), map.winds.clear(), map.portals.clear();
     Yard yard(level);
     yard.clear({1000, -4500, 200}, kYard + 120);
     yard.box({{-kYard, -kYard, -20}, {kYard, kYard, 0}}, "Brick_M13_ArcSmallTilesGrass_MI", 300);

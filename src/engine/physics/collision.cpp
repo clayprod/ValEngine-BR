@@ -18,8 +18,23 @@ void World::add(const Vec3& a, const Vec3& b, const Vec3& c, int who, int surfac
     if (size_t(part + 1) >= parts_.size()) parts_.resize(size_t(part + 2));
 }
 
-void World::movePart(int part, float up, bool gone) {
-    if (size_t(part + 1) < parts_.size()) parts_[size_t(part + 1)] = {up, gone};
+void World::partReaches(int part, const Vec3& way) {
+    if (size_t(part + 1) >= parts_.size()) parts_.resize(size_t(part + 2));
+    parts_[size_t(part + 1)].reach = way;
+}
+
+void World::partTurns(int part, const Vec3& hinge) {
+    if (size_t(part + 1) >= parts_.size()) parts_.resize(size_t(part + 2));
+    parts_[size_t(part + 1)].hinge = hinge;
+    parts_[size_t(part + 1)].turns = true;
+}
+
+void World::movePart(int part, const Vec3& by, bool gone, float turn) {
+    if (size_t(part + 1) >= parts_.size()) return;
+    parts_[size_t(part + 1)].cos = std::cos(turn);
+    parts_[size_t(part + 1)].sin = std::sin(turn);
+    parts_[size_t(part + 1)].by = by;
+    parts_[size_t(part + 1)].gone = gone;
 }
 
 void World::add(const Box& c, int who, int surface) {
@@ -71,27 +86,32 @@ void World::prepare() {
             x1 = std::max(x1, p->x);
             y1 = std::max(y1, p->y);
         }
-    // Some maps have pieces kilometers away. A grid that began at them would leave the whole map in a few of its cells: it goes around the
-    // middle of the triangles, and what is out of it stays in the cells at the edges.
+    // A backdrop can be kilometers wide (Summit): the grid stays over the middle of the triangles, and its edges hold what is out of it.
     constexpr int kMost = 2000;
-    const auto fits = [&](float& base, float end, auto at) {
-        const float whole = (end - base) / kCell + 1;
-        if (whole <= kMost) return std::max(1, int(whole));
-        std::vector<float> all;
-        all.reserve(tri_.size());
-        for (const Tri& t : tri_) all.push_back(at(t.a));
-        const auto middle = all.begin() + std::ptrdiff_t(all.size() / 2);
-        std::nth_element(all.begin(), middle, all.end());
-        base = std::clamp(*middle - kMost * kCell / 2, base, end - kMost * kCell);
+    const auto fit = [&](float& base, float most, float Vec3::* axis) {
+        const int n = int((most - base) / kCell) + 1;
+        if (n <= kMost) return std::max(n, 1);
+        std::vector<float> middles;
+        for (size_t i = 0; i < tri_.size(); i += 16) middles.push_back(tri_[i].a.*axis);
+        const auto half = middles.begin() + middles.size() / 2;
+        std::nth_element(middles.begin(), half, middles.end());
+        base = std::clamp(*half - kMost * kCell / 2, base, most - kMost * kCell);
         return kMost;
     };
-    nx_ = fits(x0_, x1, [](const Vec3& v) { return v.x; });
-    ny_ = fits(y0_, y1, [](const Vec3& v) { return v.y; });
+    nx_ = fit(x0_, x1, &Vec3::x);
+    ny_ = fit(y0_, y1, &Vec3::y);
     auto each = [&](auto f) {
         for (uint32_t i = 0; i < tri_.size(); i++) {
             const Tri& t = tri_[i];
-            const int ax = cell(std::min({t.a.x, t.b.x, t.c.x}), x0_, nx_), bx = cell(std::max({t.a.x, t.b.x, t.c.x}), x0_, nx_);
-            const int ay = cell(std::min({t.a.y, t.b.y, t.c.y}), y0_, ny_), by = cell(std::max({t.a.y, t.b.y, t.c.y}), y0_, ny_);
+            const Part& part = parts_[t.part];
+            const Vec3& w = part.reach;  // what moves is in every cell of its way
+            float xs[]{t.xmin + std::min(w.x, 0.f), t.xmax + std::max(w.x, 0.f)}, ys[]{t.ymin + std::min(w.y, 0.f), t.ymax + std::max(w.y, 0.f)};
+            if (part.turns) {
+                float far = 0;
+                for (const Vec3* p : {&t.a, &t.b, &t.c}) far = std::max(far, std::hypot(p->x - part.hinge.x, p->y - part.hinge.y));
+                xs[0] = part.hinge.x - far, xs[1] = part.hinge.x + far, ys[0] = part.hinge.y - far, ys[1] = part.hinge.y + far;
+            }
+            const int ax = cell(xs[0], x0_, nx_), bx = cell(xs[1], x0_, nx_), ay = cell(ys[0], y0_, ny_), by = cell(ys[1], y0_, ny_);
             for (int y = ay; y <= by; y++)
                 for (int x = ax; x <= bx; x++) f(size_t(y) * nx_ + x, i);
         }
@@ -152,7 +172,7 @@ GroundContact World::deeper(Vec3 pes, float radius, float height) const {
                 const Tri& t = tri_[items_[i]];
                 const Part& part = parts_[t.part];
                 if (part.gone) continue;
-                const Vec3 p{pes.x, pes.y, pes.z - part.up};  // the capsule moves instead of the part
+                const Vec3 p = part.inside(pes);  // the capsule moves instead of the part
                 if (t.who == 2 || t.zmin > p.z + height || t.zmax < p.z || t.xmin > p.x + radius || t.xmax < p.x - radius
                     || t.ymin > p.y + radius || t.ymax < p.y - radius)
                     continue;
@@ -167,7 +187,7 @@ GroundContact World::deeper(Vec3 pes, float radius, float height) const {
                 Vec3 f = cross(t.b - t.a, t.c - t.a);
                 f = f * (1 / std::sqrt(dot(f, f)));
                 // the edge of a floor also belongs to its side: the flattest of the two says what is touched
-                const Vec3 touched = q + Vec3{0, 0, part.up}, apart = touched - r.point;
+                const Vec3 touched = part.outside(q), apart = touched - r.point;
                 if (r.found && dot(apart, apart) < kTie) {
                     r.faceZ = std::max(r.faceZ, std::fabs(f.z));
                     continue;
@@ -178,7 +198,7 @@ GroundContact World::deeper(Vec3 pes, float radius, float height) const {
                     f = dot(f, d) < 0 ? f * -1 : f;
                     d = f;
                 } else d = d * (1 / dist);
-                r = {background, d, q + Vec3{0, 0, part.up}, std::fabs(f.z), true};
+                r = {background, part.outwards(d), touched, std::fabs(f.z), true};
             }
         }
     return r;
@@ -212,20 +232,20 @@ template <class Visit> void World::along(const Vec3& from, const Vec3& d, bool w
             for (uint32_t i = start_[c]; i < start_[c + 1]; i++) {
                 const Tri& t = tri_[items_[i]];
                 const Part& part = parts_[t.part];
-                if (t.zmax + part.up < low || t.zmin + part.up > high || t.who == (withInvisible ? 2 : 1) || part.gone) continue;
-                const Vec3 e1 = t.b - t.a, e2 = t.c - t.a, p = cross(d, e2);
+                if (t.zmax + part.by.z < low || t.zmin + part.by.z > high || t.who == (withInvisible ? 2 : 1) || part.gone) continue;
+                const Vec3 way = part.inwards(d), e1 = t.b - t.a, e2 = t.c - t.a, p = cross(way, e2);
                 const float det = dot(e1, p);
                 if (std::fabs(det) < 1e-6f) continue;
-                const Vec3 v = from - t.a - Vec3{0, 0, part.up};
+                const Vec3 v = part.inside(from) - t.a;
                 const float a = dot(v, p) / det;
                 if (a < 0 || a > 1) continue;
                 const Vec3 q = cross(v, e1);
-                const float b = dot(d, q) / det;
+                const float b = dot(way, q) / det;
                 if (b < 0 || a + b > 1) continue;
                 const float h = dot(e2, q) / det;
                 if (h < 0 || h >= until) continue;
                 const Vec3 n = cross(e1, e2);
-                visit(t, h, n * (1 / std::sqrt(dot(n, n))));
+                visit(t, h, part.outwards(n * (1 / std::sqrt(dot(n, n)))));
             }
         }
         if (k == last) break;
@@ -241,6 +261,19 @@ RayHit World::raycast(Vec3 from, Vec3 until, bool withInvisible) const {
         r = {h, dot(n, d) > 0 ? n * -1 : n, true, t.surface, int(t.part) - 1};
     });
     return r;
+}
+
+RayHit World::stepUnder(Vec3 from, Vec3 until, int untyped) const {
+    RayHit first;
+    const Vec3 d = until - from;
+    float nearest = 1, typed = 1;
+    int surface = untyped;
+    along(from, d, false, nearest, [&](const Tri& t, float h, const Vec3& n) {
+        if (!first.found || h < first.t) first = {h, n, true, 0, -1};
+        if (t.surface != kUntyped && h < typed) typed = h, surface = t.surface;
+    });
+    first.surface = surface;
+    return first;
 }
 
 std::vector<Stretch> World::through(Vec3 from, Vec3 until) const {

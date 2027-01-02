@@ -132,15 +132,16 @@ void App::simulate() {
     }
     if (test.on) rhythm ? testRhythm() : testHunt();
     c.yaw = yaw;
+    c.pitch = pitch;
     if (drill) c = drill->steer(c);
     stepTime += dt;
     abilityKeys();
+    ropeKey();
     MovementSettings mov = settings.mov;
     if (abilityInHand()) mov.weaponFactor = abilities->weaponFactor();
     else if (hand == 2) mov.weaponFactor = knife.ready() ? knife.speed() : 1;
     else if (weapon.ready())
         mov.weaponFactor = weapon.speed();
-    useRope();
     const double before = now();
     const World& world = level.world();
     int steps = 0;
@@ -149,19 +150,28 @@ void App::simulate() {
         c.jump = std::exchange(jumpRequested, false);
         const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
         holdDefuse(c);
+        if (portals.holds()) {
+            // Buff_TeleportSickness
+            c.forward = c.side = 0;
+            c.jump = false;
+        }
         Command pushed = c;
         pushAbilities(pushed, kStep);
-        if (!rope.step(level.ropes, player, pushed, pitch, mov, world)) stepMovement(player, pushed, mov, world, kStep, &others);
+        stepMovement(player, pushed, mov, world, kStep, &others);
         stepAbilities(pushed);
         if (drill) drill->confine(player);
         playSteps(mov);
+        stepPortals();
         if (botsActive()) bots.step(world, player, settings.mov);
+        else bots.stepFallen(world, player, kStep);
     }
     feelExplosion();
     leaveFallZones();
-    if (alive && !rope.holds() && teleport(level.teleporters, player)) previousPlayer = player;
     stepParts();
+    lightPortals();
+    showCrossings();
     lookAhead(c, mov);
+    stepRopes();
     if (steps) measures.stepMs = (now() - before) * 1000 / steps;
     measures.peakSpeed = std::max(measures.peakSpeed, horizontalSpeed(player));
 }
@@ -178,21 +188,28 @@ void App::lookAhead(Command c, const MovementSettings& mov) {
     }
     const auto others = botsActive() ? bots.bodies() : std::vector<OtherBody>{};
     pushAbilities(c, float(stepTime));
-    RopeRide ahead = rope;
-    if (!ahead.step(level.ropes, shown, c, pitch, mov, level.world(), float(stepTime)))
-        stepMovement(shown, c, mov, level.world(), float(stepTime), &others);
+    stepMovement(shown, c, mov, level.world(), float(stepTime), &others);
 }
 
 // otherwise: when there is no ground below
 int App::surfaceUnder(const Vec3& feet, int otherwise) const {
+    // UFootstepsComponent::PlayFootstepSound: a line from above the feet, at the triangles of what stops a character
+    constexpr float kAbove = 20, kBelow = 120;
+    constexpr int kSnow = 10;  // DefaultPhysMaterialName: the invisible floors of Icebox. Where a floor with a type is seen, that one: our choice.
+    if (level.hasMap && !level.isBackdrop && level.map.steps.any()) {
+        const Vec3 top = feet + Vec3{0, 0, kAbove}, bottom = feet - Vec3{0, 0, kBelow};
+        const RayHit step = level.map.steps.stepUnder(top, bottom, World::kUntyped), part = level.world().raycast(top, bottom, true);
+        if (part.found && part.part >= 0 && (!step.found || part.t < step.t)) return part.surface;
+        if (!step.found) return otherwise;
+        if (step.surface != World::kUntyped) return step.surface;
+        const int seen = level.world().raycast(top, bottom).surface;
+        return seen ? seen : kSnow;
+    }
     constexpr int kFlesh = 9;  // EAresSurfaceType: the food of the market, which has no step
     // what is drawn under the feet; where there is only an invisible floor, or food lying on it, that one
     const Vec3 from = feet + Vec3{0, 0, 20}, until = feet - Vec3{0, 0, 60};
     RayHit ground = level.world().raycast(from, until);
     if (!ground.found || ground.surface == kFlesh) ground = level.world().raycast(from, until, true);
-    const RayHit wet = level.puddles.raycast(from, until);
-    // water covers the ground it is over; under a floor nobody steps on it
-    if (wet.found && (!ground.found || (wet.t - ground.t) * 80 < 1)) return wet.surface;
     return ground.found ? ground.surface : otherwise;
 }
 
@@ -203,7 +220,7 @@ void App::playSteps(const MovementSettings& mov) {
     if (hasSound) surfaceSounds.step(sound, foot, groundSurface, hand == 2 ? kKnife : weapon.name());
 }
 
-// Fall zone of the map, or below all of them: back to the spawn.
+// A fall zone of the map kills (BP_PlayerKillVolume). Below all of them, out of the map: back to the spawn.
 void App::leaveFallZones() {
     const Vec3& p = player.pos;
     bool fell = false;
@@ -212,7 +229,23 @@ void App::leaveFallZones() {
         bottom = std::min(bottom, q.minZ);
         fell |= q.touches(p, player.height);
     }
-    if (fell || p.z < bottom) backToStart();
+    if (life <= 0 || (!fell && p.z >= bottom)) return;
+    endFall();
+    if (!fell) {
+        backToStart();
+        return;
+    }
+    dieOfMap("Fall");
+}
+
+// Of what the map does, and nobody else.
+void App::dieOfMap(const std::string& by) {
+    life = 0;
+    if (player.rope) letGo(player);
+    die(Body, {std::cos(yaw), std::sin(yaw), 0});
+    if (narrates()) narrator.say(sound, narration.died());
+    chat.say(ChatLog::Channel::Match, by == "Fall" ? "Killed by the fall" : "Killed by the door", time);
+    gameHud.killed({fighter(-1), fighter(-1), "Fall"}, time);
 }
 
 void App::placeCamera() {
@@ -289,9 +322,9 @@ void App::updateWeapons() {
     if (!fire) triggerReleased = true;
     const WeaponButtons buttons = test.on && test.keys.empty() ? testButtons(fire) : handsButtons(fire);
     const auto state = [&](float weaponSpeed) {
-        // on a rope the bullets go almost as from somebody walking
-        return ShotState{rope.holds() ? settings.mov.walkFactor : horizontalSpeed(player) / (settings.mov.maxSpeed * weaponSpeed), player.onGround || rope.holds(),
-            player.height < settings.mov.height - 1, false};
+        const float speed = player.rope ? std::sqrt(dot(player.vel, player.vel)) : horizontalSpeed(player);
+        return ShotState{.speed = speed / (settings.mov.maxSpeed * weaponSpeed), .onGround = player.onGround,
+            .crouched = player.height < settings.mov.height - 1, .onRope = player.rope != nullptr};
     };
     weapon.walking = shown.vel;
     weapon.slowly = knife.slowly = slowly;

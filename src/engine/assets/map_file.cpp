@@ -8,7 +8,48 @@
 #include <stdexcept>
 
 namespace {
-    void readParts(FileReader& l, MapCpu& m) {
+    // the events come with the volume of each voice after them, so they are read one by one
+    void readPlaced(FileReader& l, std::vector<PartSound>& to) {
+        for (size_t left = l.count(8); left > 0; left--) {
+            PartSound s;
+            s.event = readEvent(l);
+            s.curves.assign(s.event.voices.size(), std::vector<float>(41));
+            for (auto& c : s.curves) l.copy(c.data(), 164);
+            to.push_back(std::move(s));
+        }
+    }
+
+    void readPrograms(FileReader& l, MapCpu& m) {
+        m.programs.resize(l.count(8));
+        for (std::string& s : m.programs) {
+            s = l.text();
+            l.one<int>();  // whether it reads more than one layer: the meshes already bring them
+        }
+        m.painted.resize(m.materials.size());
+        for (PaintedCpu& p : m.painted) {
+            p.program = l.one<int>();
+            if (p.program < 0) continue;
+            p.numbers.resize(l.count(4));
+            l.copy(p.numbers.data(), p.numbers.size() * 4);
+            p.textures.resize(l.count(4));
+            l.copy(p.textures.data(), p.textures.size() * 4);
+            p.samplers.resize(l.count(4));
+            l.copy(p.samplers.data(), p.samplers.size() * 4);
+            p.since = l.one<int>();
+            p.lives.resize(l.count(p.numbers.size() * 4));
+            for (auto& s : p.lives) {
+                s.resize(p.numbers.size());
+                l.copy(s.data(), s.size() * 4);
+            }
+            if (p.since >= int(p.numbers.size())) throw std::runtime_error("bad program of a material");
+            if (p.program >= int(m.programs.size()) || p.textures.size() > 12 || p.samplers.size() > 8 || p.numbers.size() % 4)
+                throw std::runtime_error("bad program of a material");
+            for (int t : p.textures)
+                if (t < 0 || t >= int(m.textures.size())) throw std::runtime_error("bad texture of a program");
+        }
+    }
+
+    void readParts(FileReader& l, MapCpu& m, bool byThemselves, bool turning) {
         m.parts.resize(l.count(76));
         for (size_t k = 0; k < m.parts.size(); k++) {
             PartCpu& p = m.parts[k];
@@ -17,30 +58,63 @@ namespace {
             for (float* v : {&p.openTime, &p.closeTime, &p.wait, &p.life}) *v = l.one<float>();
             p.touch = l.one<int>() != 0;
             p.door = l.one<int>() != 0;
-            p.hasSwitch = l.one<int>() != 0;
-            l.copy(p.switchAt, 64);
-            p.place = {p.switchAt[12], p.switchAt[13], p.switchAt[14]};
             const auto pieceAt = [&](int i, int least) {
                 if (i < least || i >= int(m.pieces.size())) throw std::runtime_error("bad piece of a part");
                 return i;
             };
-            p.lamp = pieceAt(l.one<int>(), -1);
-            p.lever = pieceAt(l.one<int>(), -1);
-            p.pivot = l.one<Vec3>();
-            p.axis = l.one<Vec3>();
-            p.leverTurn = l.one<float>();
-            p.leverTime = l.one<float>();
+            // before, always one, even when there was none
+            p.switches.resize(turning ? l.count(108) : 1);
+            const bool has = turning || l.one<int>() != 0;
+            for (PartCpu::Switch& s : p.switches) {
+                l.copy(s.at, 64);
+                s.place = {s.at[12], s.at[13], s.at[14]};
+                s.lamp = pieceAt(l.one<int>(), -1);
+                s.lever = pieceAt(l.one<int>(), -1);
+                s.pivot = l.one<Vec3>();
+                s.axis = l.one<Vec3>();
+                s.leverTurn = l.one<float>();
+                s.leverTime = l.one<float>();
+                if (!turning) continue;
+                s.reach = l.one<float>();
+                s.counts = l.one<int>() != 0;
+                s.gem = l.one<int>() != 0;
+            }
+            if (!has) p.switches.clear();
+            if (turning) {
+                p.turns = l.one<float>();
+                p.hinge = l.one<Vec3>();
+                p.way.resize(l.count(4));
+                for (float& x : p.way) x = l.one<float>();
+                p.closedBy = l.one<int>();
+                p.crushes = l.one<int>() != 0;
+                if (p.closedBy >= int(m.parts.size()) || p.way.size() == 1) throw std::runtime_error("bad movement of a part");
+            }
             l.copy(p.at, 64);
             for (std::string* s : {&p.effect, &p.breaks, &p.starts, &p.ends}) *s = l.text();
+            p.closes = byThemselves ? l.text() : p.starts;
+            p.closed = byThemselves ? l.text() : p.ends;
+            p.byItself = byThemselves && l.one<int>() != 0;
+            if (p.byItself) {
+                for (TurnedZone* z : {&p.watched, &p.doorway}) {
+                    for (Vec3& a : z->axis) a = l.one<Vec3>();
+                    z->offset = l.one<Vec3>();
+                }
+                for (float* v : {&p.stays, &p.rests, &p.curve}) *v = l.one<float>();
+            }
             p.pieces.resize(l.count(8));
             for (PartCpu::Piece& i : p.pieces) {
                 i.index = pieceAt(l.one<int>(), 0);
-                i.showsLife = l.one<int>() != 0;
+                const int follows = l.one<int>();
+                i.showsLife = follows & 1;
+                i.stays = follows & 2;
+                i.paints = follows & 4;
             }
             std::vector<std::array<Vec3, 3>> faces(l.count(38));
             if (faces.empty() || m.parts.size() > 200) throw std::runtime_error("bad part of the map");
             l.copy(faces.data(), faces.size() * 36);
             p.box = {faces[0][0], faces[0][0]};
+            m.collision.partReaches(int(k), p.opens);
+            if (p.turns) m.collision.partTurns(int(k), p.hinge);
             for (const auto& f : faces) {
                 const int who = l.one<unsigned char>(), surface = l.one<unsigned char>();
                 m.collision.add(f[0], f[1], f[2], who, surface, int(k));
@@ -50,59 +124,57 @@ namespace {
                 }
             }
         }
-        // the events come with the volume of each voice after them, so they are read one by one
+        readPlaced(l, m.partSounds);
+    }
+
+    TurnedZone zoneOf(FileReader& l) {
+        TurnedZone z;
+        for (Vec3& a : z.axis) a = l.one<Vec3>();
+        z.offset = l.one<Vec3>();
+        return z;
+    }
+
+    void readRopes(FileReader& l, MapCpu& m) {
+        m.ropes.resize(l.count(100));
+        for (Rope& r : m.ropes) {
+            r.points.resize(l.count(12));
+            if (r.points.size() < 2) throw std::runtime_error("bad rope");
+            l.copy(r.points.data(), r.points.size() * 12);
+            r.up = l.one<Vec3>();
+            r.plane = l.one<Vec3>();
+            for (float* v : {&r.run, &r.walk, &r.acceleration, &r.braking, &r.sideways, &r.holdsAfter, &r.leavesAfter}) *v = l.one<float>();
+            r.automatic = l.one<int>() != 0;
+            r.zone = zoneOf(l);
+            r.piece = l.one<int>();
+            if (r.piece < -1 || r.piece >= int(m.pieces.size())) throw std::runtime_error("bad piece of a rope");
+        }
+        m.winds.resize(l.count(52));
+        for (WindCpu& q : m.winds) {
+            q.zone = zoneOf(l);
+            q.floor = l.one<float>();
+        }
         const size_t sounds = l.count(8);
-        for (size_t k = 0; k < sounds; k++) {
-            PartSound s;
-            s.event = readEvent(l);
-            s.curves.assign(s.event.voices.size(), std::vector<float>(41));
-            for (auto& c : s.curves) l.copy(c.data(), 164);
-            m.partSounds.push_back(std::move(s));
-        }
+        for (size_t k = 0; k < sounds; k++) m.ropeSounds.push_back(readEvent(l));
     }
 
-    Box boxOf(const MeshCpu& mesh, const PieceCpu& p) {
-        Box b{{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}};
-        for (const Vertex& v : mesh.v) {
-            const float* m = p.m;
-            const Vec3 q{v.p.x * m[0] + v.p.y * m[4] + v.p.z * m[8] + m[12], v.p.x * m[1] + v.p.y * m[5] + v.p.z * m[9] + m[13],
-                v.p.x * m[2] + v.p.y * m[6] + v.p.z * m[10] + m[14]};
-            b.min = {std::min(b.min.x, q.x), std::min(b.min.y, q.y), std::min(b.min.z, q.z)};
-            b.max = {std::max(b.max.x, q.x), std::max(b.max.y, q.y), std::max(b.max.z, q.z)};
+    void readPortals(FileReader& l, MapCpu& m) {
+        m.portals.resize(l.count(100));
+        for (PortalCpu& p : m.portals) {
+            p.zone = zoneOf(l);
+            p.from = l.one<Vec3>();
+            p.fromYaw = l.one<float>();
+            p.to = l.one<Vec3>();
+            for (float* v : {&p.toYaw, &p.delay, &p.rests, &p.nearer}) *v = l.one<float>();
+            p.enterAt = l.one<Vec3>();
+            p.arriveAt = l.one<Vec3>();
+            for (std::string* s : {&p.enters, &p.arrives, &p.leaves, &p.throwsOut}) *s = l.text();
+            p.lights.resize(l.count(68));
+            for (auto& q : p.lights) {
+                q.name = l.text();
+                l.copy(q.at, 64);
+            }
         }
-        return b;
-    }
-
-    // The doors of the rooms where the teleporters arrive. The file has them as still pieces, known by the name of their drawing. Each half
-    // slides to its side; the room is on the +y side of them.
-    std::vector<PartCpu> roomDoors(const MapCpu& m) {
-        constexpr float kSlide = 262, kRoomWidth = 300, kOpensAt = 420, kStaysAt = 250, kTime = .45f;
-        std::vector<PartCpu> doors;
-        for (size_t k = 0; k < m.pieces.size(); k++) {
-            const std::string& name = m.meshes[size_t(m.pieces[k].mesh)].name;
-            const bool left = name.find("_TeleporterDoorA") != std::string::npos;
-            if (!left && name.find("_TeleporterDoorB") == std::string::npos) continue;
-            PartCpu p;
-            p.name = name;
-            p.sensor = true;
-            p.opens = {left ? -kSlide : kSlide, 0, 0};
-            p.openTime = p.closeTime = kTime;
-            p.pieces = {{int(k), false}};
-            p.box = boxOf(m.meshes[size_t(m.pieces[k].mesh)], m.pieces[k]);
-            const float x = left ? p.box.max.x : p.box.min.x, y = p.box.max.y;
-            p.inside = {{x - kRoomWidth, y, p.box.min.z - 50}, {x + kRoomWidth, y + kOpensAt, p.box.max.z}};
-            p.around = {{p.inside.min.x, y - kStaysAt, p.inside.min.z}, p.inside.max};
-            doors.push_back(std::move(p));
-        }
-        return doors;
-    }
-
-    bool holds(const Box& b, const std::array<Vec3, 3>& t) {
-        constexpr float kRoom = 12;
-        return std::all_of(t.begin(), t.end(), [&](const Vec3& v) {
-            return v.x > b.min.x - kRoom && v.x < b.max.x + kRoom && v.y > b.min.y - kRoom && v.y < b.max.y + kRoom && v.z > b.min.z - kRoom
-                && v.z < b.max.z + kRoom;
-        });
+        readPlaced(l, m.portalSounds);
     }
 }
 
@@ -114,8 +186,10 @@ bool loadMap(const std::wstring& file, MapCpu& m, std::string& error) try {
     }
     char mark[4];
     l.copy(mark, 4);
-    const bool orientedZones = std::memcmp(mark, kMapVersion, 4) == 0;
-    if (!orientedZones && std::memcmp(mark, "TRMa", 4)) {
+    const auto is = [&](int version) { return std::memcmp(mark, kMapVersions[version], 4) == 0; };
+    const bool painted = is(0), turning = painted || is(1), hasPortals = turning || is(2), byThemselves = hasPortals || is(3),
+        hasSteps = byThemselves || is(4), hasRopes = hasSteps || is(5), orientedZones = hasRopes || is(6);
+    if (!orientedZones && !is(7)) {
         error = "map file from another version; convert it again";
         return false;
     }
@@ -139,6 +213,7 @@ bool loadMap(const std::wstring& file, MapCpu& m, std::string& error) try {
     readMaterials(l, m.textures, m.materials);
     for (auto& a : m.materials) l.copy(a.x, 80);
     const int nt = int(m.textures.size());
+    if (painted) readPrograms(l, m);
     m.meshes.resize(l.count(16));
     for (auto& a : m.meshes) {
         a.name = l.text();
@@ -154,6 +229,13 @@ bool loadMap(const std::wstring& file, MapCpu& m, std::string& error) try {
         l.copy(a.s.data(), a.s.size() * sizeof(SectionCpu));
         for (auto& s : a.s)
             if (s.start < 0 || s.total < 0 || s.start > ni - s.total) throw std::runtime_error("bad section");
+    }
+    for (int i; painted && (i = l.one<int>()) != -1;) {
+        if (i < 0 || i >= int(m.meshes.size())) throw std::runtime_error("bad mesh");
+        MeshCpu& a = m.meshes[size_t(i)];
+        if (a.v.size() * 48 > l.b.size() - l.p) throw std::runtime_error("bad mesh");
+        a.more.resize(a.v.size() * 12);
+        l.copy(a.more.data(), a.more.size() * 4);
     }
     m.colors.resize(l.count(4));
     l.copy(m.colors.data(), m.colors.size() * 4);
@@ -176,20 +258,14 @@ bool loadMap(const std::wstring& file, MapCpu& m, std::string& error) try {
         for (int k : a.materials)
             if (k < 0 || k >= int(m.materials.size())) throw std::runtime_error("bad part material");
     }
-    std::vector<PartCpu> doors = roomDoors(m);
-    struct Face { size_t door; std::array<Vec3, 3> at; int who, surface; };
-    std::vector<Face> ofDoors;  // they come after the parts of the file, which are still to read
-    for (int only = 0; only < 3; only++) {
+    for (int only = 0; only < (hasSteps ? 4 : 3); only++) {
+        World& to = only < 3 ? m.collision : m.steps;
         std::vector<std::array<Vec3, 3>> ts(l.count(37));
         if (!ts.empty()) l.copy(ts.data(), ts.size() * 36);
         std::vector<unsigned char> ps(ts.size());
         if (!ps.empty()) l.copy(ps.data(), ps.size());
-        m.collision.expect(ts.size());
-        for (size_t i = 0; i < ts.size(); i++) {
-            const auto door = std::find_if(doors.begin(), doors.end(), [&](const PartCpu& p) { return holds(p.box, ts[i]); });
-            if (door != doors.end()) ofDoors.push_back({size_t(door - doors.begin()), ts[i], only, ps[i]});
-            else m.collision.add(ts[i][0], ts[i][1], ts[i][2], only, ps[i]);
-        }
+        to.expect(ts.size());
+        for (size_t i = 0; i < ts.size(); i++) to.add(ts[i][0], ts[i][1], ts[i][2], only % 3, ps[i]);
     }
     if (orientedZones) {
         m.fallZones.resize(l.count(52));
@@ -205,10 +281,11 @@ bool loadMap(const std::wstring& file, MapCpu& m, std::string& error) try {
             q = FallZone::fromBox({mn, mx});
         }
     }
-    readParts(l, m);
-    for (const Face& f : ofDoors) m.collision.add(f.at[0], f.at[1], f.at[2], f.who, f.surface, int(m.parts.size() + f.door));
-    m.parts.insert(m.parts.end(), std::make_move_iterator(doors.begin()), std::make_move_iterator(doors.end()));
+    readParts(l, m, byThemselves, turning);
+    if (hasRopes) readRopes(l, m);
+    if (hasPortals) readPortals(l, m);
     m.collision.prepare();
+    m.steps.prepare();
     return true;
 }
 

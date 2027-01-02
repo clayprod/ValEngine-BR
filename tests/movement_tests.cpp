@@ -27,6 +27,96 @@ static Player onGround(const MovementSettings& a, const World& m) {
     return j;
 }
 
+// The rope of the middle of Abyss: it starts on top, 0 to 1 curves in over the floor above, and the way down goes past its end.
+static void ropes(const MovementSettings& a) {
+    Rope r;
+    for (int i = 0; i <= 2 * Rope::kSteps; i++) {
+        const float t = float(i) / Rope::kSteps;
+        r.points.push_back(t < 1 ? Vec3{-77.f * (1 - t), 0, 720 - 150 * t} : Vec3{0, 0, 570 - 460 * (t - 1)});
+    }
+    r.up = {0, 0, 1};
+    r.plane = {-.5f, 0, .8660254f};
+    r.run = 675;
+    r.walk = 345;
+    r.acceleration = r.braking = 3500;
+    r.sideways = 10000;
+    r.holdsAfter = r.leavesAfter = .6f;
+    r.zone.axis[0] = {1 / 128.f, 0, 0};
+    r.zone.axis[1] = {0, 1 / 128.f, 0};
+    r.zone.axis[2] = {0, 0, 1 / 500.f};
+    r.zone.offset = {0, 0, -1};
+    const World ground = create({{{-9000, -9000, -50}, {9000, 9000, 0}}, {{-900, -500, 0}, {-60, 500, 600}}});
+    Player j;
+    j.pos = {100, 0, 1};
+    for (int i = 0; i < 64; i++) stepMovement(j, {}, a, ground);
+    verifies("the rope is at hand", reaches(j, r) ? 1.f : 0.f, 1, 1);
+    Player far = j;
+    far.pos.x = 400;
+    verifies("and not from four meters", reaches(far, r) ? 1.f : 0.f, 0, 0);
+    Command up;
+    up.forward = 1;
+    up.yaw = 3.14159265f;
+    up.pitch = 1.2f;
+    holdRope(j, r);
+    for (int i = 0; i < 64; i++) stepMovement(j, {}, a, ground);
+    verifies("without keys it stays", std::fabs(j.vel.z), 0, 1);
+    verifies("and comes to the rope", std::hypot(j.pos.x, j.pos.y), 0, 3);
+    for (int i = 0; i < 40; i++) stepMovement(j, up, a, ground);
+    verifies("goes up at 0.79 of the speed", j.vel.z, 530, 536);
+    // W and S go by where one looks: level to the platform W is up, with the back to it W is down, and S is always the other way
+    const auto way = [&](float yaw, float key) {
+        Player q = j;
+        Command c;
+        c.yaw = yaw;
+        c.forward = key;
+        for (int i = 0; i < 48 && q.rope; i++) stepMovement(q, c, a, ground);
+        return q.rope ? q.vel.z : 0;
+    };
+    verifies("W to the platform goes up", way(3.14159265f, 1), 100, 536);
+    verifies("S to the platform goes down", way(3.14159265f, -1), -536, -100);
+    verifies("W with the back to it goes down", way(0, 1), -536, -100);
+    verifies("S with the back to it goes up", way(0, -1), 100, 536);
+    Player hit = j;
+    hit.tag(Tag::Bullet);
+    stepMovement(hit, up, a, ground);
+    verifies("a hit slows it on the rope", hit.ropeSpeed / j.ropeSpeed, .2f, .9f);
+    Player jumps = j;
+    Command jump = up;
+    jump.forward = 0;
+    jump.jump = jump.jumpHeld = true;
+    stepMovement(jumps, jump, a, ground);
+    verifies("the jump lets go", jumps.rope ? 1.f : 0.f, 0, 0);
+    verifies("with half of a jump", jumps.vel.z, 2 * a.jumpHeight / a.jumpTime - 20, 2 * a.jumpHeight / a.jumpTime);
+    verifies("backwards", jumps.vel.x, 530, 541);
+    verifies("and it does not hold again at once", reaches(jumps, r) ? 1.f : 0.f, 0, 0);
+    Player down = j;
+    for (int i = 0; i < 128 * 3 && j.rope; i++) stepMovement(j, up, a, ground);
+    verifies("leaves it at the top", j.rope ? 1.f : 0.f, 0, 0);
+    for (int i = 0; i < 128; i++) stepMovement(j, {}, a, ground);
+    verifies("and stands on the floor above", j.pos.z, 595, 601);
+    up.pitch = -1.2f;
+    for (int i = 0; i < 128 * 3 && down.rope; i++) stepMovement(down, up, a, ground);
+    verifies("leaves it at the bottom", down.rope ? 1.f : 0.f, 0, 0);
+    for (int i = 0; i < 128; i++) stepMovement(down, {}, a, ground);
+    verifies("and is on the ground", down.onGround ? 1.f : 0.f, 1, 1);
+    Rope line;  // one that goes by itself
+    for (int i = 0; i <= Rope::kSteps; i++) line.points.push_back({50.f * float(i), 0, 300});
+    line.up = line.plane = {0, 0, 1};
+    line.run = 1800;
+    line.acceleration = line.braking = 3500;
+    line.sideways = 10000;
+    line.automatic = true;
+    line.leavesAfter = .6f;
+    Player rides;
+    rides.pos = {0, 0, 202};
+    holdRope(rides, line);
+    for (int i = 0; i < 64; i++) stepMovement(rides, {}, a, ground);
+    verifies("the automatic one goes alone", rides.vel.x, 1790, 1801);
+    verifies("and the key does not let go", mayLetGo(rides) ? 1.f : 0.f, 0, 0);
+    for (int i = 0; i < 128 && rides.rope; i++) stepMovement(rides, {}, a, ground);
+    verifies("until its end", rides.rope ? 1.f : 0.f, 0, 0);
+}
+
 int main() {
     const MovementSettings a;
     const Box surface{{-9000, -9000, -50}, {9000, 9000, 0}};
@@ -392,6 +482,7 @@ int main() {
         verifies("crate stops a low shot", range.raycast({0,525,135},{1000,525,135}).t * 1000, 479.9f, 480.1f);
         verifies("standing shot over the crate", range.raycast({0,525,175},{1000,525,175}).found ? 1.f : 0.f, 0, 0);
     }
+    ropes(a);
 
     Settings s;
     s.volume = 0.25f;

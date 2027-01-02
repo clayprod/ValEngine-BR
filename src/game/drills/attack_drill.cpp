@@ -1,4 +1,5 @@
 #include "game/drills/attack_drill.h"
+#include "game/ui/language.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -57,7 +58,7 @@ AttackDrill::AttackDrill(DrillPlan plan, const World& world, std::shared_ptr<con
     if (!plan_.spike) return;
     std::vector<Vec3> places;
     for (const DrillSpot& s : plan_.spots) places.push_back(s.pos);
-    routes_.find(world, plan_.spike->pos, places);
+    routes_.find(world, plan_.spike->pos, places, ways_.get());
 }
 
 DrillPlace AttackDrill::place(const DrillPlan& plan) {
@@ -188,18 +189,18 @@ Command AttackDrill::steer(Command c) const {
 std::vector<std::pair<const char*, std::string>> AttackDrill::columns() const {
     char time[16] = "-";
     if (best_ > 0) std::snprintf(time, sizeof time, "%.1fs", best_);
-    return {{"CLEARED", std::to_string(wins_)}, {"LOST", std::to_string(losses_)}, {"BEST TIME", time}, {"LEFT", std::to_string(remaining())}};
+    return {{tr("CLEARED"), std::to_string(wins_)}, {tr("LOST"), std::to_string(losses_)}, {tr("BEST TIME"), time}, {tr("LEFT"), std::to_string(remaining())}};
 }
 
 Drill::News AttackDrill::news() const {
     char time[16];
-    std::snprintf(time, sizeof time, "%.1f SECONDS", played_);
-    const std::string left = std::to_string(remaining()) + (remaining() == 1 ? " ENEMY LEFT" : " ENEMIES LEFT");
+    std::snprintf(time, sizeof time, tr("%.1f SECONDS"), played_);
+    const std::string left = std::to_string(remaining()) + (remaining() == 1 ? tr(" ENEMY LEFT") : tr(" ENEMIES LEFT"));
     News n{"", left, false, sinceEnd_, shown() - sinceEnd_};
     switch (end_) {
     case End::Cleared:
         n.text = "CLEARED";
-        n.with = isBest_ ? std::string("BEST TIME: ") + time : time;
+        n.with = isBest_ ? std::string(tr("BEST TIME: ")) + time : time;
         n.good = true;
         break;
     case End::Defused: n.text = "SPIKE DEFUSED"; break;

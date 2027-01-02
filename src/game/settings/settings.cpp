@@ -69,7 +69,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("bots_shoot", a.botsShoot, 0.f, 1.f);
 }
 
-bool loadSettings(Settings& a, const std::string& file) {
+bool loadSettings(Settings& a, const std::filesystem::path& file) {
     std::ifstream in(file);
     if (!in) return false;
     std::string line;
@@ -81,6 +81,12 @@ bool loadSettings(Settings& a, const std::string& file) {
         const std::string name = line.substr(0, p);
         if (name == "range_image") {
             a.rangeImage = line.substr(p + 1);
+            continue;
+        }
+        if (name == "language") {
+            // The earlier preview used 2 for an explicit choice of Simplified Chinese.
+            const auto value = line.substr(p + 1);
+            a.language = value == "2" ? Language::Chinese : languageFor(value);
             continue;
         }
         if (name == "crosshair") {
@@ -121,9 +127,11 @@ bool loadSettings(Settings& a, const std::string& file) {
     return true;
 }
 
-bool saveSettings(const Settings& a, const std::string& file) {
-    const std::string fresh = file + ".tmp";
+bool saveSettings(const Settings& a, const std::filesystem::path& file) {
+    auto fresh = file;
+    fresh += ".tmp";
     std::ofstream out(fresh, std::ios::trunc);
+    out << "language=" << localeInfo(a.language).code << '\n';
     Settings copy = a;
     fields(copy, [&](const char* n, float& v, float, float) { out << n << '=' << v << '\n'; });
     if (!a.rangeImage.empty()) out << "range_image=" << a.rangeImage << '\n';

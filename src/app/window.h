@@ -1,6 +1,7 @@
 // The game window and what the person does to it. Windows calls windowProc, so its state is a single global: ui.
 #pragma once
 #include <windows.h>
+#include <string>
 
 class Renderer;
 
@@ -17,6 +18,8 @@ struct UiState {
 };
 
 extern UiState ui;
+
+std::wstring windowText(const std::string& text);
 
 // Borderless full screen on the main monitor, or a small window.
 HWND createWindow(HINSTANCE instance, bool full);

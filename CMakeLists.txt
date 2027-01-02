@@ -19,7 +19,6 @@ configure_file(src/engine/core/data_versions_text.h.in generated/data_versions_t
 
 # Rules without video or sound: everything here is tested without opening a window.
 add_library(val_rules STATIC
-  src/engine/assets/puddles.cpp
   src/engine/core/data_versions.cpp
   src/engine/core/safe_file.cpp
   src/engine/physics/collision.cpp
@@ -40,13 +39,14 @@ add_library(val_rules STATIC
   src/game/drills/walker.cpp
   src/game/maps/alpine_range.cpp
   src/game/maps/map_parts.cpp
+  src/game/maps/map_use.cpp
+  src/game/maps/portals.cpp
+  src/engine/physics/rope.cpp
   src/game/maps/ways.cpp
   src/game/modes/arena.cpp
   src/game/modes/narration.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
-  src/game/player/ropes.cpp
-  src/game/maps/teleporters.cpp
   src/game/rhythm/auto_map.cpp
   src/game/rhythm/beatmap.cpp
   src/game/rhythm/osu_map.cpp
@@ -57,6 +57,7 @@ add_library(val_rules STATIC
   src/game/settings/settings.cpp
   src/game/settings/valorant_config.cpp
   src/game/ui/chat_log.cpp
+  src/game/ui/language.cpp
   src/game/ui/crosshair.cpp
   src/game/weapons/penetration.cpp
   src/game/weapons/recoil.cpp
@@ -88,6 +89,7 @@ target_link_libraries(val_engine PUBLIC val_rules gdi32 d3d11 dxgi d3dcompiler x
 # Weapons, bots, levels and modes on top of the engine.
 add_library(val_game STATIC
   src/game/audio/narrator.cpp
+  src/game/audio/ambience.cpp
   src/game/audio/surface_sounds.cpp
   src/game/abilities/ability_view.cpp
   src/game/bots/agent_pool.cpp
@@ -140,7 +142,7 @@ add_executable(ValEngine WIN32
   src/app/game_hud/hud_art.cpp
   src/app/game_hud/key_icon.cpp
   src/app/game_hud/match_hud.cpp
-  src/app/game_hud/spike_hud.cpp
+  src/app/game_hud/prompts.cpp
   src/app/game_hud/round_hud.cpp
   src/app/hud.cpp
   src/app/hud_style.cpp
@@ -155,6 +157,9 @@ add_executable(ValEngine WIN32
   src/app/menu/showcase.cpp
   src/app/menu/skin_pictures.cpp
   src/app/map_parts.cpp
+  src/app/portals.cpp
+  src/app/ropes.cpp
+  src/app/map_reads.cpp
   src/app/spike_play.cpp
   src/app/main.cpp
   src/app/narration.cpp
@@ -183,7 +188,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name abilities chat movement ropes teleporters recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene valorant_config)
+foreach(name arena language abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene valorant_config)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")
@@ -194,6 +199,15 @@ add_executable(practice_tests tests/practice_tests.cpp)
 target_link_libraries(practice_tests PRIVATE val_engine)
 target_link_options(practice_tests PRIVATE /STACK:8388608)
 add_test(NAME practice COMMAND practice_tests)
+add_executable(hud_text_tests tests/hud_text_tests.cpp src/app/hud_style.cpp)
+target_compile_definitions(hud_text_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(hud_text_tests PRIVATE val_rules imgui)
+add_test(NAME hud_text COMMAND hud_text_tests)
+
+add_executable(skin_text_tests tests/skin_text_tests.cpp)
+target_link_libraries(skin_text_tests PRIVATE val_game)
+add_test(NAME skin_text COMMAND skin_text_tests)
+
 add_executable(kill_banner_tests tests/kill_banner_tests.cpp)
 target_link_libraries(kill_banner_tests PRIVATE val_game)
 add_test(NAME kill_banner COMMAND kill_banner_tests ${CMAKE_BINARY_DIR}/data/banners -)

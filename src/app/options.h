@@ -27,6 +27,7 @@ struct TestOptions {
     float fps = 0;
     bool menu = false, shop = false;  // which window stays open
     bool visible = false;  // shows the window and lets the sound out; without it the test runs unseen and unheard
+    std::string language;  // VAL_LANGUAGE, English when unset
     bool fullscreen = false;
     std::array<float, 2> resolution{};  // 0 x 0: the one of the window
     float renderScale = 100, trueStretch = 0, antiAliasing = 1, anisotropic = 16;
@@ -56,6 +57,7 @@ struct TestOptions {
     std::string crosshairCode;
     int tab = -1, subtab = 0;
     std::string collection;  // weapon to open in the Collection, or "Agent"
+    std::wstring skinSearch;  // VAL_SKIN_SEARCH can include text outside the system code page
     bool toggle = false;
     bool refresh = false;  // reads again what is of an older version
     std::string updateFrom;  // where the new versions are, instead of GitHub: http://127.0.0.1:<port>
@@ -77,6 +79,7 @@ struct TestOptions {
 };
 
 struct Options {
+    bool preview = false;  // --preview: interactive settings and the built-in training room, no game files
     std::wstring map;  // --map <file>: a map converted by the extractor, or a built-in one by name; without it, the main menu
     std::filesystem::path drill;  // one made in the editor, to play as soon as the map opens
     std::filesystem::path exe;
