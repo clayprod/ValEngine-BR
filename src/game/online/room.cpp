@@ -166,6 +166,7 @@ Command Room::drive(size_t which, const Bot& b, float dt) {
 
 // A kill fills the magazine, and gives some more to carry.
 void Room::slain(size_t which, int by) {
+    if (by >= 0 && size_t(by) == which) return match_.died(which);  // a fall: nobody did it
     match_.slain(which, by);
     if (by < 0 || size_t(by) == which || !person(size_t(by))) return;
     Seat& s = seats_[size_t(by)];
@@ -278,6 +279,16 @@ void Room::step() {
     nobody.pos = {0, 0, -1e5f};
     bots.rules = rules_;
     bots.step(*world_, nobody, mov_);
+    for (size_t i = 0; i < bots.list.size(); i++)
+        if (const Bot& b = bots.list[i]; b.alive)
+            for (const FallZone& f : falls)
+                if (f.touches(b.j.pos, b.j.height)) {
+                    Hit h;
+                    h.found = true;
+                    h.damage = 10000;
+                    bots.hitBy(int(i), i, h, {0, 0, -1}, false);
+                    break;
+                }
     auto& now = past_[tick_ % kPast];
     now = {};
     for (size_t i = 0; i < bots.list.size() && i < now.size(); i++) {

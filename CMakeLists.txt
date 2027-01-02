@@ -57,6 +57,8 @@ add_library(val_rules STATIC
   src/net/guest.cpp
   src/net/host.cpp
   src/net/sha256.cpp
+  src/net/socket.cpp
+  src/net/stage.cpp
   src/net/wire.cpp
   src/game/drills/spike_routes.cpp
   src/game/drills/walker.cpp
@@ -95,7 +97,7 @@ add_library(val_rules STATIC
   src/game/weapons/recoil.cpp
   src/game/weapons/weapon_stats.cpp)
 target_include_directories(val_rules PUBLIC src PRIVATE "${CMAKE_BINARY_DIR}/generated")
-target_link_libraries(val_rules PUBLIC user32 bcrypt PRIVATE lua)
+target_link_libraries(val_rules PUBLIC user32 bcrypt ws2_32 PRIVATE lua)
 
 # Video, sound and files. Knows nothing about weapons, bots or modes.
 add_library(val_engine STATIC
@@ -216,6 +218,7 @@ add_executable(ValEngine WIN32
   src/app/polling_run.cpp
   src/app/range_background.cpp
   src/app/refresher.cpp
+  src/app/server_data.cpp
   src/app/rhythm/hit_sounds.cpp
   src/app/rhythm/osu_import.cpp
   src/app/rhythm/rhythm_editor.cpp

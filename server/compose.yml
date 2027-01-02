@@ -1,0 +1,20 @@
+# docker compose up -d    with the maps in ./data (ValEngine.exe --server-data data)
+services:
+  valengine:
+    image: ghcr.io/clayprod/clays-valengine-server:latest
+    restart: unless-stopped
+    ports: ["27015:27015/udp"]
+    volumes: ["./data:/data:ro"]
+    environment:
+      SERVER_NAME: My server
+      PASSWORD: ""
+      MAX_PLAYERS: 10
+      BOTS: "1"
+      BOTS_RANK: 3
+      KILLS_TO_WIN: 40
+      MAPS: ""
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 1.5

@@ -1,6 +1,7 @@
 // The server, without the sockets: packets come in with the address they came from, and go out the same way. Everything that comes is taken
 // for a lie until it is proved: nothing is kept for an address that did not answer, and no answer to a stranger is longer than the question.
 #pragma once
+#include "net/stage.h"
 #include "net/wire.h"
 #include <deque>
 #include <functional>
@@ -12,15 +13,6 @@ struct Address {
     std::array<uint8_t, 16> ip{};  // an IPv4 one as ::ffff:a.b.c.d
     uint16_t port = 0;
     auto operator<=>(const Address&) const = default;
-};
-
-// A map, as the server needs it.
-struct Stage {
-    std::string map;
-    uint64_t files = 0;  // who plays has to have the same ones
-    std::shared_ptr<const World> world;
-    std::shared_ptr<const Ways> ways;
-    std::vector<FreeStart> starts;
 };
 
 struct HostSettings {
@@ -37,13 +29,15 @@ struct HostSettings {
 class Host {
 public:
     using Send = std::function<void(const Address&, ByteView)>;
-    Host(HostSettings settings, std::vector<std::shared_ptr<const Stage>> stages, Send send);
+    Host(HostSettings settings, std::shared_ptr<const Stage> first, Send send);
     void got(const Address& from, ByteView packet, double now);  // now: seconds, always forward
     void step(double now);  // one step of the match
     void close();  // tells everybody that it is over
     void arm(const std::map<std::string, WeaponStats>& stats);
     Room& room() { return *room_; }
-    const Stage& stage() const { return *stages_[at_]; }
+    std::function<std::shared_ptr<const Stage>()> next;  // the map after this one; null: it is not ready yet
+    const Stage& stage() const { return *stage_; }
+    std::shared_ptr<const Stage> shared() const { return stage_; }
     int people() const { return int(guests_.size()); }
     struct Counts { uint64_t in = 0, out = 0, refused = 0, bytesIn = 0, bytesOut = 0; } counts;
     std::function<void(const std::string&)> log;  // for whoever runs it; no addresses in it
@@ -85,13 +79,12 @@ private:
     bool shows(Guest& g, size_t other, double now);
     void drop(size_t which, wire::No why, const std::string& how);
     void whoIs(Guest& to, int place);
-    void begin(size_t stage);
+    void begin(std::shared_ptr<const Stage> stage);
     void gather();
 
     HostSettings settings_;
-    std::vector<std::shared_ptr<const Stage>> stages_;
+    std::shared_ptr<const Stage> stage_;
     Send send_;
-    size_t at_ = 0;
     std::unique_ptr<Room> room_;
     std::map<std::string, WeaponStats> stats_;
     std::vector<std::unique_ptr<Guest>> guests_;

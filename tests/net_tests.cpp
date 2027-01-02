@@ -54,8 +54,12 @@ struct Net {
     struct Game { Address at; std::unique_ptr<Link> link; RoomInput keys; };
     std::vector<std::unique_ptr<Game>> games;
     uint64_t files = 77;
-    Net(HostSettings s, std::vector<std::shared_ptr<const Stage>> stages)
-        : host(s, std::move(stages), [this](const Address& to, ByteView b) { put(false, to, b); }) {}
+    std::vector<std::shared_ptr<const Stage>> stages;
+    size_t at = 0;
+    Net(HostSettings s, std::vector<std::shared_ptr<const Stage>> all)
+        : host(s, all[0], [this](const Address& to, ByteView b) { put(false, to, b); }), stages(all) {
+        host.next = [this] { return stages[++at % stages.size()]; };
+    }
     void put(bool up, const Address& who, ByteView b) {
         std::uniform_real_distribution<float> u(0, 1);
         if (u(rng) < loses) return;
@@ -192,7 +196,7 @@ int main() {
         verifies("one address alone does not get many", float(answers), 1, 40);
         const wire::Nonce mine{7, 7};
         std::vector<uint8_t> told;
-        Host q(s, {one}, [&](const Address&, ByteView b) { told.assign(b.begin(), b.end()); });
+        Host q(s, one, [&](const Address&, ByteView b) { told.assign(b.begin(), b.end()); });
         q.got(address(12, 1), Link::ask(mine), 5);
         const auto info = Link::info(told, mine);
         verifies("anybody may ask how it is", float(info && info->map == "Ascent" && info->places == 4 && info->password && info->protocol == wire::kProtocol), 1, 1);

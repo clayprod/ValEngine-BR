@@ -31,6 +31,7 @@ public:
     Room& operator=(const Room&) = delete;
     Bots bots;  // the places; who reads its shots, steps and kills empties them
     const Deathmatch& match() const { return match_; }
+    std::vector<FallZone> falls;  // whoever gets into one is dead
 
     bool over() const { return match_.over(); }
     std::vector<Deathmatch::Call> takeCalls() { return std::exchange(match_.calls, {}); }

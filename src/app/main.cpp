@@ -1,7 +1,9 @@
 #include "app/app.h"
+#include "app/server_data.h"
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     Options options = readOptions();
+    if (!options.serverData.empty()) return writeServerData(options.exe.parent_path().parent_path() / L"data", options.serverData) > 0 ? 0 : 1;
     Program program;
     while (true) {
         program.next.reset();

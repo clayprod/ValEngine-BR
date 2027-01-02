@@ -94,6 +94,7 @@ struct Options {
     std::filesystem::path drill;  // one made in the editor, to play as soon as the map opens
     bool deathmatch = false, retake = false;  // or one of these
     std::filesystem::path exe;
+    std::filesystem::path serverData;  // --server-data: writes there what a server needs, and that is all
     std::string version;  // of this delivery: tools/dev.ps1 leaves it in version.txt, next to the application
     TestOptions test;
 };

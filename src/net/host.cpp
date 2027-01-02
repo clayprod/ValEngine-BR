@@ -21,13 +21,13 @@ bool Host::Bucket::take(double now, float each, float most, float cost) {
     return true;
 }
 
-Host::Host(HostSettings settings, std::vector<std::shared_ptr<const Stage>> stages, Send send)
-    : settings_(std::move(settings)), stages_(std::move(stages)), send_(std::move(send)) {
+Host::Host(HostSettings settings, std::shared_ptr<const Stage> first, Send send)
+    : settings_(std::move(settings)), send_(std::move(send)) {
     randomBytes(secret_);
     settings_.updates = std::clamp(settings_.updates, 10, 128);
     settings_.name = cleanText(settings_.name, 48);
     settings_.room.again = false;
-    begin(0);
+    begin(std::move(first));
 }
 
 void Host::arm(const std::map<std::string, WeaponStats>& stats) {
@@ -36,10 +36,12 @@ void Host::arm(const std::map<std::string, WeaponStats>& stats) {
 }
 
 // On another map everybody keeps their place.
-void Host::begin(size_t stage) {
-    at_ = stage % stages_.size();
-    const Stage& s = *stages_[at_];
+void Host::begin(std::shared_ptr<const Stage> stage) {
+    room_.reset();  // it looks at the map of before
+    stage_ = std::move(stage);
+    const Stage& s = *stage_;
     room_ = std::make_unique<Room>(s.starts, *s.world, s.ways, settings_.room, settings_.seed++);
+    room_->falls = s.falls;
     if (!stats_.empty()) room_->bots.arm(stats_);
     shots_.clear();
     for (auto& g : guests_) room_->sit(g->place);
@@ -335,7 +337,8 @@ void Host::step(double now) {
             if (now - g.late > 8) drop(i, No::Ping, "ping");
         } else g.late = 0;
     }
-    if (room_->over()) begin(at_ + 1);
+    if (room_->over())
+        if (auto other = next ? next() : stage_) begin(std::move(other));
     room_->step();
     gather();
     // not all of them in the same step
