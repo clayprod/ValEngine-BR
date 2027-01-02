@@ -1,3 +1,4 @@
+#include "game/ui/language.h"
 #include "app/range_background.h"
 #include "app/menu/menu_kit.h"
 #include "app/range_shader.h"
@@ -22,10 +23,10 @@ namespace {
 }
 
 void RangeBackdrop::menu(MenuKit& kit, Settings& s, HWND window) {
-    static const std::vector<std::string> names{"Original", "Dark", "White", "Black", "Alpine Range (3D)", "Green Screen", "Custom Image"};
+    const std::vector<std::string> names{tr("Original"), tr("Dark"), tr("White"), tr("Black"), tr("Alpine Range (3D)"), tr("Green Screen"), tr("Custom Image")};
     static const std::vector<unsigned> colors{0x86b9e5, 0x171e27, 0xffffff, 0x000000, 0xd89562, 0x00ff00, 0xb3a7db};
     int choice = int(s.rangeBackground);
-    if (kit.dropdown("Background", choice, names, "Alpine Range adds cover and stairs. Entering or leaving it resets your position.", colors))
+    if (kit.dropdown(tr("Background"), choice, names, tr("Alpine Range adds cover and stairs. Entering or leaving it resets your position."), colors))
         s.rangeBackground = float(choice);
     if (choice == int(Background::Image)) {
         if (const auto file = picker_.poll(); !file.empty()) {
@@ -35,13 +36,13 @@ void RangeBackdrop::menu(MenuKit& kit, Settings& s, HWND window) {
         }
         const bool missing = s.rangeImage.empty();
         const auto start = s.rangeImage.find_last_of("/\\");
-        const auto label = missing ? "Choose a local image" : s.rangeImage.substr(start == std::string::npos ? 0 : start + 1);
-        if (kit.actions(label, "PNG, JPG, BMP", {"BROWSE"}) == 0) picker_.open(window, FilePicker::Kind::Image);
+        const auto label = missing ? tr("Choose a local image") : s.rangeImage.substr(start == std::string::npos ? 0 : start + 1);
+        if (kit.actions(label, "PNG, JPG, BMP", {tr("BROWSE")}) == 0) picker_.open(window, FilePicker::Kind::Image);
         if (!missing && imagePath_ == s.rangeImage && !image_)
-            kit.note("This image could not be opened. Choose a local PNG, JPG or BMP up to 8192 pixels per side.");
+            kit.note(tr("This image could not be opened. Choose a local PNG, JPG or BMP up to 8192 pixels per side."));
     }
     if (!error_.empty() && (choice == int(Background::Practice) || choice == int(Background::Image)))
-        kit.note("The background could not be drawn. " + error_);
+        kit.note(tr("The background could not be drawn. ") + error_);
 }
 
 bool RangeBackdrop::readImage(ID3D11Device* device, const std::string& path) {

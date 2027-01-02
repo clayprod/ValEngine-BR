@@ -143,7 +143,7 @@ void RhythmStage::importSongs() {
         if (importing_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
         const OsuImport r = importing_.get();
         const std::filesystem::path package = seen_.back();
-        notice_ = r.error.empty() ? r.title + " is in the list" : textOf(package.filename()) + ": " + r.error;
+        notice_ = r.error.empty() ? r.title + tr(" is in the list") : textOf(package.filename()) + ": " + r.error;
         // who was put in the folder goes with its song, and is not imported again
         std::error_code e;
         if (r.error.empty() && package.parent_path() == folder_) std::filesystem::rename(package, r.folder / package.filename(), e);
@@ -154,7 +154,7 @@ void RhythmStage::importSongs() {
         packages_.pop_back();
         if (std::find(seen_.begin(), seen_.end(), next) != seen_.end()) continue;
         seen_.push_back(next);
-        notice_ = "Importing " + textOf(next.stem()) + "...";
+        notice_ = tr("Importing ") + textOf(next.stem()) + "...";
         importing_ = std::async(std::launch::async, importOsz, next, folder_);
         return;
     }
@@ -432,7 +432,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     // files put in the folder by hand show up by themselves
     if (ImGui::GetTime() - listedAt_ > 2 && !ImGui::IsAnyItemActive()) listSongs();
     if (kit.side(tr("NEW SONG FROM A VIDEO"))) picker_.open(window_);
-    if (kit.side("IMPORT FROM OSU!")) picker_.open(window_, FilePicker::Kind::Osu);
+    if (kit.side(tr("IMPORT FROM OSU!"))) picker_.open(window_, FilePicker::Kind::Osu);
     if (kit.side(tr("OPEN THE FOLDER"))) {
         std::error_code e;
         std::filesystem::create_directories(folder_, e);
@@ -444,7 +444,7 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     const ImGuiTextFilter filter(filter_);
     kit.beginList("songs", MenuKit::kUnderSubtabs);
     kit.section(tr("SONGS"));
-    if (songs_.empty()) kit.note("No songs yet. Download one from osu.ppy.sh and import its .osz, or choose an MP4 video and place the orbs over it.");
+    if (songs_.empty()) kit.note(tr("No songs yet. Download one from osu.ppy.sh and import its .osz, or choose an MP4 video and place the orbs over it."));
     for (const Song& s : songs_) {
         const std::string where = textOf(s.file.lexically_relative(folder_));
         if (!filter.PassFilter((s.title + " " + where).c_str())) continue;
@@ -464,8 +464,8 @@ bool RhythmStage::drawSongs(MenuKit& kit, Settings& settings) {
     }
     kit.section(tr("WHILE PLAYING"));
     kit.onOff(tr("Show the Video"), settings.musicVideo);
-    kit.onOff("Fail When the Health Runs Out", settings.musicFail, "Each miss takes health and each good hit gives some back. Off, the song always goes to its end.");
-    kit.onOff("Recoil and Spread", settings.musicRecoil, "On, the weapons shoot as in the game. Off, each shot goes exactly where the crosshair is, however fast the song asks for them.");
+    kit.onOff(tr("Fail When the Health Runs Out"), settings.musicFail, tr("Each miss takes health and each good hit gives some back. Off, the song always goes to its end."));
+    kit.onOff(tr("Recoil and Spread"), settings.musicRecoil, tr("On, the weapons shoot as in the game. Off, each shot goes exactly where the crosshair is, however fast the song asks for them."));
     kit.onOff(tr("Kill Banner on Each Perfect"), settings.musicBanner);
     kit.endList();
     const bool owns = !toDelete_.file.empty() && ownsVideo(toDelete_);
@@ -573,14 +573,14 @@ void RhythmStage::drawResults(float dpi) const {
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float middle = screen.x / 2, top = std::max(screen.y * .5f - 150 * dpi, screen.y * .133f + 165 * dpi);
     drawScore({middle, top}, 84 * dpi);
-    const std::string grade = failed_ ? "FAILED" : game_.grade();
+    const std::string grade = failed_ ? tr("FAILED") : game_.grade();
     hud::draw(hud::Font::Number, {middle, top - 112 * dpi}, (failed_ ? 84 : 120) * dpi, failed_ ? hud::kRed : colorOf(grade), grade.c_str());
     const auto count = [&](Judgement j) { return std::to_string(game_.count(j)); };
-    hud::drawStats({middle, top + 100 * dpi}, {{std::to_string(game_.bestCombo), "Best combo", hud::kRed},
-        {count(Judgement::Perfect), "Perfect", hud::kGold}, {count(Judgement::Ok), "Ok", hud::kBlue}, {count(Judgement::Meh), "Bad", hud::kPale},
-        {count(Judgement::Miss), "Miss", hud::kLilac}}, 44 * dpi, 130 * dpi, 17 * dpi);
-    hud::draw(hud::Font::Text, {middle, top + 196 * dpi}, 17 * dpi, hud::kPale, "Reload key: play again     Esc: songs");
-    const std::string best = isRecord_ ? "New record!" : best_.score ? "Record: " + best_.grade + "  " + percent(best_.accuracy) + "  " + std::to_string(best_.score) : "";
+    hud::drawStats({middle, top + 100 * dpi}, {{std::to_string(game_.bestCombo), tr("Best combo"), hud::kRed},
+        {count(Judgement::Perfect), tr("Perfect"), hud::kGold}, {count(Judgement::Ok), tr("Ok"), hud::kBlue}, {count(Judgement::Meh), tr("Bad"), hud::kPale},
+        {count(Judgement::Miss), tr("Miss"), hud::kLilac}}, 44 * dpi, 130 * dpi, 17 * dpi);
+    hud::draw(hud::Font::Text, {middle, top + 196 * dpi}, 17 * dpi, hud::kPale, tr("Reload key: play again     Esc: songs"));
+    const std::string best = isRecord_ ? tr("New record!") : best_.score ? tr("Record: ") + best_.grade + "  " + percent(best_.accuracy) + "  " + std::to_string(best_.score) : "";
     if (!best.empty()) hud::draw(hud::Font::Text, {middle, top + 236 * dpi}, 20 * dpi, isRecord_ ? hud::kGold : hud::kLilac, best.c_str());
 }
 

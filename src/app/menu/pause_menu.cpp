@@ -49,7 +49,7 @@ void App::drawMenu() {
     }
     std::string where = tr("BACK");  // in the Collection, it says what is open
     if (page == CollectionPage) where = shelf.agents ? tr("AGENT") : shelf.weapon.empty() ? tr("COLLECTION") : shelf.weapon == kKnife ? tr("MELEE") : tr(shelf.weapon);
-    for (char& c : where) c = char(std::toupper(static_cast<unsigned char>(c)));
+    where = upperCase(where);
     const bool inside = inCollectionDetail();
     if (!playing && kit.back(where.c_str())) {
         if (inside) shelf = {};
@@ -98,10 +98,10 @@ void App::drawMenu() {
     kit.end();
 }
 
-void App::go(const std::wstring& map, const std::filesystem::path& toPlay) {
+void App::go(const std::wstring& map, const std::filesystem::path& toPlay, bool toDeathmatch) {
     if (editor) editor->save();
     if (map != L"Menu") say(HudArt::MapEntered);  // it goes on while the place opens
-    program.next = Program::Next{map, toPlay};
+    program.next = Program::Next{map, toPlay, toDeathmatch};
     ui.quit = true;
 }
 
@@ -117,8 +117,7 @@ void App::restartMatch() {
 
 // The column on the left: what is being played and the ways out of it.
 void App::matchSide() {
-    std::string title = drill || editor ? drillTitle : levelTitle();
-    for (char& c : title) c = char(std::toupper(static_cast<unsigned char>(c)));
+    const std::string title = upperCase(drill || editor ? drillTitle : levelTitle());
     kit.sideTitle(editor ? tr("EDITING") : tr("PLAYING"), title);
     if (!editor && takesDrills()) practiceSession();
     if (!editor && kit.side(tr("RESTART"))) restartMatch();
@@ -136,13 +135,14 @@ void App::matchPage() {
     std::vector<const char*> names;
     if (own) names.push_back(own);
     const bool hasOptions = takesDrills() && !editor;
-    if (hasOptions) names.insert(names.end(), {tr("DEFENSE"), tr("OPTIONS")});
+    if (hasOptions) names.insert(names.end(), {tr("DEFENSE"), tr("DEATHMATCH"), tr("OPTIONS")});
     names.push_back(tr("SKIN TEST"));
     int& sub = subpage[MatchPage];
     sub = std::clamp(sub, 0, int(names.size()) - 1);
     kit.subtabs(names, sub);
     if (sub == int(names.size()) - 1) return skinTestRows();
-    if (sub == 2) {
+    if (sub == 2) return deathmatchPage();
+    if (sub == 3) {
         kit.beginList("options", MenuKit::kUnderSubtabs);
         kit.section(tr("DRILLS"));
         drillRows();
@@ -165,14 +165,14 @@ void App::abilityRow() {
 }
 
 void App::arenaRows() {
-    kit.section("ARENA");
-    kit.slider("Bots at Once", settings.arenaBots, 1, 10, 0);
-    kit.slider("Farthest Bots", settings.arenaFar, 10, 28, 0, "How far from the center they can appear.", nullptr, " m");
-    kit.onOff("Run to the Center", settings.arenaComes, "On, they try to get to the circle, and the streak ends when one does. Off, they stay around where they appeared.");
-    kit.onOff("Jump and Crouch", settings.arenaTricks);
-    kit.onOff("Bots Shoot Back", settings.arenaShoot);
+    kit.section(tr("ARENA"));
+    kit.slider(tr("Bots at Once"), settings.arenaBots, 1, 10, 0);
+    kit.slider(tr("Farthest Bots"), settings.arenaFar, 10, 28, 0, tr("How far from the center they can appear."), nullptr, " m");
+    kit.onOff(tr("Run to the Center"), settings.arenaComes, tr("On, they try to get to the circle, and the streak ends when one does. Off, they stay around where they appeared."));
+    kit.onOff(tr("Jump and Crouch"), settings.arenaTricks);
+    kit.onOff(tr("Bots Shoot Back"), settings.arenaShoot);
     int ammo = int(settings.drillAmmo) ? 1 : 0;
-    if (kit.dropdown("Ammo", ammo, {"Endless magazine", "Endless, with reloading"})) settings.drillAmmo = float(ammo);
+    if (kit.dropdown(tr("Ammo"), ammo, {tr("Endless magazine"), tr("Endless, with reloading")})) settings.drillAmmo = float(ammo);
 }
 
 void App::rangeRows() {
@@ -188,7 +188,7 @@ void App::rangeRows() {
     kit.onOff(tr("Show Hitboxes"), settings.botsHitboxes);
     abilityRow();
     if (level.isSkinsRange) {
-        kit.onOff("Infinite Ammo", settings.rangeInfiniteAmmo, "On keeps the magazine full. Off lets you practice reloading with unlimited reserve ammo.");
+        kit.onOff(tr("Infinite Ammo"), settings.rangeInfiniteAmmo, tr("On keeps the magazine full. Off lets you practice reloading with unlimited reserve ammo."));
         const auto before = settings.rangeBackground;
         rangeBackdrop.menu(kit, settings, window);
         if (before != settings.rangeBackground) {

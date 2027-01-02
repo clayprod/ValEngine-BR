@@ -1,3 +1,4 @@
+#include "game/ui/language.h"
 #include "app/rhythm/rhythm_view.h"
 #include "app/hud_style.h"
 #include <algorithm>
@@ -46,7 +47,7 @@ void drawPoints(ImDrawList* dl, const VideoArea& area, const Orb& o, const OrbSt
     hud::draw(hud::Font::Number, {c.x, c.y - height * .025f * f}, height * .07f, color, b, dl);
     // what went wrong with the time
     if (s.result != Judgement::Perfect && s.error != 0)
-        hud::draw(hud::Font::Text, {c.x, c.y + height * (.045f - .025f * f)}, height * .03f, IM_COL32(255, 255, 255, alpha), s.error < 0 ? "EARLY" : "LATE", dl);
+        hud::draw(hud::Font::Text, {c.x, c.y + height * (.045f - .025f * f)}, height * .03f, IM_COL32(255, 255, 255, alpha), s.error < 0 ? tr("EARLY") : tr("LATE"), dl);
 }
 
 ImVec2 videoCut(const VideoPlayer& video) {

@@ -1,3 +1,4 @@
+#include "game/ui/language.h"
 #include "app/app.h"
 #include "game/drills/practice.h"
 #include <array>
@@ -5,11 +6,18 @@
 #include <algorithm>
 #include <fstream>
 #include <random>
+#include <span>
 #include <sstream>
 
 namespace {
-    const std::vector<std::string> groups{"All objectives", "1v1 duels", "Entry", "Clearing", "Post-plant",
+    constexpr const char* kGroups[]{"All objectives", "1v1 duels", "Entry", "Clearing", "Post-plant",
         "Holding", "Crossfires", "Waves", "Retakes"};
+    // In the language of the moment, for the list of a choice.
+    std::vector<std::string> translated(std::span<const char* const> all) { 
+        std::vector<std::string> names;
+        for (const char* name : all) names.emplace_back(tr(name));
+        return names;
+    }
     const char* const tips[] = {
         "Stop before your first shot. Your opponent may change positions each round.",
         "Clear one corner at a time and take cover between duels.",
@@ -31,14 +39,14 @@ namespace {
     }
     std::string detail(const DrillPlan& p) {
         std::string result;
-        if (p.defense) result = p.spike ? std::to_string(p.enemies)+" bots" :
-            std::to_string(p.atOnce)+" at a time";
+        if (p.defense) result = p.spike ? std::to_string(p.enemies)+trPlural(" bot",size_t(p.enemies)) :
+            std::to_string(p.atOnce)+tr(" at a time");
         else {
             auto [lo,hi]=p.bots();
-            result = std::to_string(lo) + (lo==hi ? "" : "-"+std::to_string(hi)) + (hi==1?" bot":" bots");
+            result = std::to_string(lo) + (lo==hi ? "" : "-"+std::to_string(hi)) + trPlural(" bot",size_t(hi));
         }
         return result+"   /   "+(p.spike ? std::to_string(int(p.spike->seconds))+" s" :
-            p.defense ? "Endless" : std::to_string(p.seconds)+" s");
+            p.defense ? tr("Endless") : std::to_string(p.seconds)+" s");
     }
     bool installed(const std::filesystem::path& data, const std::string& id) {
         std::error_code e;
@@ -80,13 +88,13 @@ void App::saveRoutine() {
     std::ofstream out(tmp);
     for(int i:program.routine) out<<practices()[size_t(i)].file.string()<<'\n';
     out.close();
-    if(!out || !settleFile(tmp,folder/"practice-session.txt")) tellOfDrills("Could not save your practice session.");
+    if(!out || !settleFile(tmp,folder/"practice-session.txt")) tellOfDrills(tr("Could not save your practice session."));
 }
 void App::launchPractice(int index) {
     const Practice& item=practices().at(size_t(index));
-    if(!installed(dataFolder,item.plan.map)) return tellOfDrills("This map is no longer available.");
+    if(!installed(dataFolder,item.plan.map)) return tellOfDrills(tr("This map is no longer available."));
     program.map=wideName(item.plan.map);
-    program.defense=item.plan.defense;
+    program.side=item.plan.defense?Program::Side::Defense:Program::Side::Attack;
     if(level.name==program.map && takesDrills()) playDrill(item.file);
     else go(program.map,item.file);
 }
@@ -95,11 +103,11 @@ void App::practiceSession() {
     auto here=std::find_if(list.begin(),list.end(),[&](int i){return practices()[size_t(i)].file==drillFile;});
     if(here!=list.end() && list.size()>1) {
         size_t next=(size_t(here-list.begin())+1)%list.size();
-        auto label=std::string(next?"NEXT DRILL":"REPLAY SESSION")+"   "+std::to_string(next+1)+" / "+std::to_string(list.size());
+        auto label=std::string(next?tr("NEXT DRILL"):tr("REPLAY SESSION"))+"   "+std::to_string(next+1)+" / "+std::to_string(list.size());
         if(kit.side(label.c_str(),MenuKit::Look::Green)) return launchPractice(list[next]);
         kit.tip(practices()[size_t(list[next])].plan.title.c_str());
     }
-    if(kit.side("DRILLS")) {
+    if(kit.side(tr("DRILLS"))) {
         program.showPractice=true;
         go(L"Menu");
     }
@@ -119,7 +127,7 @@ void App::practicePage() {
     static const char* const areas[]{"A, Mid and B","Main, Tree and Heaven","Courtyard, Catwalk and Market","Main, Lane and Stairs"};
     if(!installed(dataFolder,"Ascent")) {
         art.text(H::Title,29,{76,162},"ASCENT",M::cream());
-        art.text(H::Medium,16,{76,225},"Install Ascent to play these drills.",M::cream());
+        art.text(H::Medium,16,{76,225},tr("Install Ascent to play these drills."),M::cream());
         return;
     }
     const bool compact=kit.width()<1650;
@@ -139,25 +147,25 @@ void App::practicePage() {
         art.rect(top,dims,color.faded(current?.18f:kit.warm(.03f,.12f)));
         art.rect(top,{4,dims.y},color);
         if(current) kit.border(top,dims,color);
-        art.text(H::Title,23,{margin+18,y+13},labels[j],M::cream());
+        art.text(H::Title,23,{margin+18,y+13},tr(labels[j]),M::cream());
         art.text(H::Regular,11,{margin+19,y+54},areas[j],M::cream(.85f));
         const auto count=std::count_if(all.begin(),all.end(),[&](const Practice& d){
             return !j || d.plan.site==sites[j];
         });
-        art.text(H::Medium,11,{margin+19,y+85},std::to_string(count)+" drills",color);
+        art.text(H::Medium,11,{margin+19,y+85},std::to_string(count)+tr(" drills"),color);
     }
 
-    art.text(H::Title,29,{x,162},"PRACTICE",M::cream());
+    art.text(H::Title,29,{x,162},tr("PRACTICE"),M::cream());
     const float choice=compact?228.f:260.f;
     // Mid has no plant sites. Keep objective IDs stable when the two spike drills are hidden.
-    static const std::vector<std::string> midfield{
+    const std::vector<std::string> groups=translated(kGroups), midfield{
         groups[0],groups[1],groups[2],groups[3],groups[5],groups[6],groups[7]};
     const bool mid=sites[size_t(location)]=="Mid";
     if(mid && (goal==4 || goal==8)) goal=0;
     int selected=mid && goal>4 ? goal-1 : goal;
     if(kit.choice("skill",{x+width-choice,161},{choice,47},selected,mid?midfield:groups))
         goal=mid && selected>=4 ? selected+1 : selected;
-    const auto roleNames=std::vector<std::string>{"Both sides","Attack","Defense"};
+    const auto roleNames=std::vector<std::string>{tr("Both sides"),tr("Attack"),tr("Defense")};
     if(kit.choice("side",{x,224},{compact?182.f:206.f,45},side,roleNames))goal=0;
     if(goal>0)side=0;
     std::vector<int> matches;
@@ -168,7 +176,7 @@ void App::practicePage() {
         if(goal && item.group+1!=goal)continue;
         matches.push_back(int(i));
     }
-    const std::string tally=std::to_string(matches.size())+" available";
+    const std::string tally=std::to_string(matches.size())+tr(" available");
     art.text(H::Medium,12,{x+(compact?198.f:226.f),237},tally,M::cream(.7f));
     const auto area="drills_"+std::to_string(location)+"_"+std::to_string(side)+"_"+std::to_string(goal);
     kit.beginArea(area.c_str(),{x,288},{width,664});
@@ -185,7 +193,7 @@ void App::practicePage() {
         ImGui::PushID(i);
         const float play=compact?77.f:99.f;
         if(kit.zone("pick",{x,y},{width-play-17,68}))toggled=i;
-        kit.tip(tips[item.group]);
+        kit.tip(tr(tips[item.group]));
         float bright=kit.warm();
         art.rect({x,y},{width-11,68},mark?M::green(.15f+.09f*bright):M::cream(.074f+.09f*bright));
         art.rect({x,y},{4,68},colorOf(p.site));
@@ -194,10 +202,10 @@ void App::practicePage() {
         kit.border(edge,{32,32},mark?M::green():M::cream(.38f));
         kit.middle(H::Medium,14,{edge.x+16,edge.y+16},mark?std::to_string(at-queue.begin()+1):"+",mark?M::dark():M::cream());
         const float labelWidth=width-play-97;
-        const auto desc=p.site+"   /   "+(p.defense?"Defense":"Attack")+"   /   "+groups[size_t(item.group+1)]+"   /   "+detail(p);
+        const auto desc=p.site+"   /   "+(p.defense?tr("Defense"):tr("Attack"))+"   /   "+groups[size_t(item.group+1)]+"   /   "+detail(p);
         art.text(H::Medium,14,{x+62,y+8},kit.shortened(H::Medium,14,p.title,labelWidth),M::cream());
         art.text(H::Regular,11,{x+62,y+37},kit.shortened(H::Regular,11,desc,labelWidth),M::cream(.75f));
-        if(kit.button("PLAY",{x+width-play-20,y+13},{play,42}))start=i;
+        if(kit.button(tr("PLAY"),{x+width-play-20,y+13},{play,42}))start=i;
         ImGui::PopID();
     }
     kit.endArea(dy);
@@ -207,10 +215,10 @@ void App::practicePage() {
     }
     art.rect({rx,156},{right,796},M::dark(.57f));
     art.rect({rx,156},{right,3},M::green());
-    art.text(H::Title,27,{rx+20,177},"MY SESSION",M::cream());
+    art.text(H::Title,27,{rx+20,177},tr("MY SESSION"),M::cream());
     art.text(H::Medium,12,{rx+right-55,190},std::to_string(queue.size()),M::green());
     const float bw=(right-50)/2;
-    if(kit.button("MIX 6",{rx+20,234},{bw,44},M::Look::Plain,!matches.empty())) {
+    if(kit.button(tr("MIX 6"),{rx+20,234},{bw,44},M::Look::Plain,!matches.empty())) {
         std::mt19937 rng(std::random_device{}());
         std::shuffle(matches.begin(),matches.end(),rng);
         queue.clear();
@@ -232,14 +240,14 @@ void App::practicePage() {
         }
         saveRoutine();
     }
-    kit.tip("Replace your session with up to six drills matching the current filters.");
-    if(kit.button("CLEAR",{rx+30+bw,234},{bw,44},M::Look::Plain,!queue.empty())) {
+    kit.tip(tr("Replace your session with up to six drills matching the current filters."));
+    if(kit.button(tr("CLEAR"),{rx+30+bw,234},{bw,44},M::Look::Plain,!queue.empty())) {
         queue.clear();
         saveRoutine();
     }
     if(queue.empty()) {
-        kit.paragraph(H::Medium,15,{rx+23,330},right-46,"Use + to add drills in the order you want to play them.",M::cream(.94f));
-        kit.paragraph(H::Regular,13,{rx+23,455},right-46,"Choose Mix 6 for a mix of areas and objectives, or Play to try a single drill.",M::cream(.72f));
+        kit.paragraph(H::Medium,15,{rx+23,330},right-46,tr("Use + to add drills in the order you want to play them."),M::cream(.94f));
+        kit.paragraph(H::Regular,13,{rx+23,455},right-46,tr("Choose Mix 6 for a mix of areas and objectives, or Play to try a single drill."),M::cream(.72f));
     } else {
         kit.beginArea("ordered session",{rx+18,301},{right-36,463});
         int remove=-1;
@@ -263,7 +271,7 @@ void App::practicePage() {
         if(remove>=0){std::erase(queue,remove);saveRoutine();}
     }
     if(drillNoticeShows())kit.paragraph(H::Regular,12,{rx+20,784},right-40,drillNotice,M::red());
-    else kit.paragraph(H::Regular,12,{rx+20,784},right-40,"Repeat each drill at your own pace. Press Esc and choose Next Drill to continue.",M::cream(.78f));
-    if(kit.button("START SESSION",{rx+20,869},{right-40,62},M::Look::Green,!queue.empty()) && !queue.empty())start=queue.front();
+    else kit.paragraph(H::Regular,12,{rx+20,784},right-40,tr("Repeat each drill at your own pace. Press Esc and choose Next Drill to continue."),M::cream(.78f));
+    if(kit.button(tr("START SESSION"),{rx+20,869},{right-40,62},M::Look::Green,!queue.empty()) && !queue.empty())start=queue.front();
     if(start>=0)launchPractice(start);
 }

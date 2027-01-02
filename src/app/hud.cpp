@@ -125,15 +125,11 @@ void App::hudGame() {
     if (alive) hudAbilities();
     if (alive && abilityInHand() && abilities->ammo >= 0) gameHud.drawAmmo("Jett:X", abilities->ammo, abilities->magazine, -1, false);
     std::array<GameHud::Item, 3> items;
-    const auto capitals = [](std::string t) {
-        for (char& c : t) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return t;
-    };
     for (size_t k = 0; k < items.size(); k++) {
         const std::string name = k < 2 ? loadout[k] : kKnife;
         const auto& keys = settings.keys.t[size_t(ActPrimary) + k];
         const Skin* skin = skinInUse[name].empty() ? nullptr : findSkin(name, skinInUse[name]);
-        items[k] = {name, k < 2 ? capitals(tr(name)) : tr("MELEE"), skin ? capitals(skin->displayName()) : "", tr(keyName(keys[0] ? keys[0] : keys[1]))};
+        items[k] = {name, k < 2 ? upperCase(tr(name)) : tr("MELEE"), skin ? upperCase(skin->displayName()) : "", tr(keyName(keys[0] ? keys[0] : keys[1]))};
     }
     gameHud.drawInventory(items, hand);
     hudUse();
@@ -179,6 +175,7 @@ void App::hudHitboxes() {
 
 // The score of each mode: kills against deaths, kills against who got to the center, or the combo against the misses.
 void App::hudTop() {
+    if (deathmatch()) return hudDeathmatch();
     GameHud::Top top;
     if (alive) top.mine.alive = {agentInUse};
     top.life = lifeAndArmor().first / 100;
@@ -225,9 +222,9 @@ void App::hudArena() {
         const char* name;
         HudColor color;
     };
-    std::vector<Column> columns{{std::to_string(s.kills), "Kills", white}, {percent(s.hits, s.shots), "Accuracy", violet}, {percent(s.head, s.hits), "Headshots", gold},
-        {std::to_string(arena->streak), "Streak", white}, {std::to_string(arena->best), "Best streak", violet}};
-    if (arena->comes) columns.push_back({std::to_string(arena->reached), "Reached the center", red});
+    std::vector<Column> columns{{std::to_string(s.kills), tr("Kills"), white}, {percent(s.hits, s.shots), tr("Accuracy"), violet}, {percent(s.head, s.hits), tr("Headshots"), gold},
+        {std::to_string(arena->streak), tr("Streak"), white}, {std::to_string(arena->best), tr("Best streak"), violet}};
+    if (arena->comes) columns.push_back({std::to_string(arena->reached), tr("Reached the center"), red});
     constexpr float kWide = 118;
     float x = art.width() / 2 - kWide * float(columns.size() - 1) / 2;
     for (const Column& c : columns) {
@@ -243,6 +240,7 @@ void App::hudArena() {
 }
 
 void App::hudBoard() {
+    if (deathmatch()) return boardDeathmatch();
     const auto percent = [](int part, int all) { return std::to_string(all ? 100 * part / all : 0) + "%"; };
     const auto text = [](int n) { return std::to_string(n); };
     GameHud::Board board{agentInUse, nameOf(agentInUse), level.name.empty() ? "" : "[ " + (inEnglish() ? mapName(level.name) : levelTitle()) + " ]", alive, {}};
@@ -253,7 +251,7 @@ void App::hudBoard() {
         std::snprintf(accuracy, sizeof accuracy, "%.1f%%", r.accuracy * 100);
         if (!r.title.empty()) board.place = r.title;
         board.columns = {{tr("SCORE"), 0, {text(r.score)}}, {tr("ACCURACY"), 0, {accuracy}}, {tr("COMBO"), 0, {text(r.combo)}},
-            {tr("BEST"), 0, {text(r.bestCombo)}}, {tr("PERFECT"), 0, {text(r.perfects)}}, {tr("OK"), 0, {text(r.oks)}}, {"BAD", 0, {text(r.mehs)}}, {tr("MISS"), 0, {text(r.misses)}}};
+            {tr("BEST"), 0, {text(r.bestCombo)}}, {tr("PERFECT"), 0, {text(r.perfects)}}, {tr("OK"), 0, {text(r.oks)}}, {tr("BAD"), 0, {text(r.mehs)}}, {tr("MISS"), 0, {text(r.misses)}}};
     } else if (drill) {
         board.place = drillTitle;
         board.columns = {{tr("KILLS"), 0, {text(s.kills)}}, {tr("DEATHS"), 0, {text(deaths)}}, {tr("ACCURACY"), 0, {percent(s.hits, s.shots)}},
@@ -266,7 +264,7 @@ void App::hudBoard() {
     }
     for (GameHud::Column& c : board.columns)
         if (c.width == 0) c.width = GameHud::Board::kColumns / float(board.columns.size());
-    gameHud.drawBoard(board);
+    gameHud.drawBoard({board});
 }
 
 void App::hudInfo() {

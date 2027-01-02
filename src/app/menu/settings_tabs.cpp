@@ -47,8 +47,8 @@ void App::generalPage() {
     if (!hud::canDisplay(settings.language))
         kit.note(tr("Install the corresponding language fonts in Windows and restart ValEngine."));
     kit.section(tr("ACCESSIBILITY"));
-    const std::string xrayHint = "Shows every bot through the walls, in all modes. Its key, " + keyName(settings.keys.t[ActXray][0]) + ", turns it on and off while playing.";
-    kit.onOff("X-Ray", settings.xray, xrayHint.c_str());
+    const std::string xrayHint = tr("Shows every bot through the walls, in all modes. Its key, ") + keyName(settings.keys.t[ActXray][0]) + tr(", turns it on and off while playing.");
+    kit.onOff(tr("X-Ray"), settings.xray, xrayHint.c_str());
     kit.onOff(tr("Show Enemy Highlight"), settings.outline);
     kit.inside(true);
     kit.enabled(settings.outline > 0);
@@ -182,8 +182,8 @@ void App::videoPage() {
         while (k + 1 < int(names.size()) && float(2 << k) <= v) k++;
         if (kit.dropdown(name, k, names, hint)) v = float(1 << k);
     };
-    level("Anti-Aliasing", settings.antiAliasing, {"None", "MSAA 2x", "MSAA 4x", "MSAA 8x"}, "Smooths the jagged edges of the world, the bots and the weapons. Each level costs the graphics card more.");
-    level("Anisotropic Filtering", settings.anisotropic, {"1x", "2x", "4x", "8x", "16x"}, "Keeps floors and walls sharp when seen at an angle, even far away.");
+    level(tr("Anti-Aliasing"), settings.antiAliasing, {tr("None"), "MSAA 2x", "MSAA 4x", "MSAA 8x"}, tr("Smooths the jagged edges of the world, the bots and the weapons. Each level costs the graphics card more."));
+    level(tr("Anisotropic Filtering"), settings.anisotropic, {"1x", "2x", "4x", "8x", "16x"}, tr("Keeps floors and walls sharp when seen at an angle, even far away."));
     kit.onOff(tr("VSync"), settings.vsync, tr("Locks presentation to your monitor refresh rate to eliminate tearing and smooth frame pacing."));
     kit.section(tr("LIMIT FPS"));
     fps(tr("Max FPS in Game"), settings.gameFps);

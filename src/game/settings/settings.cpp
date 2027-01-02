@@ -54,6 +54,7 @@ template <class F> static void fields(Settings& a, F f) {
     f("bots_rank", a.botsRank, 0.f, 8.f);
     f("range_infinite_ammo", a.rangeInfiniteAmmo, 0.f, 1.f);
     f("range_background", a.rangeBackground, 0.f, float(RangeBackground::Image));
+    f("deathmatch_goal", a.deathmatchGoal, 5.f, 100.f);
     f("drill_ammo", a.drillAmmo, 0.f, 2.f);
     f("arena_bots", a.arenaBots, 1.f, 10.f);
     f("arena_farthest", a.arenaFar, 10.f, 28.f);

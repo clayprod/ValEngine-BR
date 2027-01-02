@@ -24,6 +24,9 @@ void App::changeMatch(const DrillPlan* plan) {
         level.start.pos = plan->start + Vec3{0, 0, 1};
         level.startYaw = plan->yaw;
         drillTitle = plan->fullTitle();
+    } else if (deathmatch()) {
+        level.drill = Deathmatch::place();  // where one starts is for each match to say
+        drillTitle = tr("Deathmatch");
     } else {
         level.drill.reset();
         level.start = drillHome->first;
@@ -62,7 +65,7 @@ void App::editDrill(const std::filesystem::path& file) {
     if (practiceFor(file)) {
         editable = newDrillFile(drillsFolder());
         plan.title += " (copy)";
-        if (!savePlan(plan, editable)) return tellOfDrills("Could not save an editable copy.");
+        if (!savePlan(plan, editable)) return tellOfDrills(tr("Could not save an editable copy."));
     }
     ontoFloor(plan, level.world());
     const Vec3 eye = camera.eye;
@@ -277,8 +280,8 @@ void App::drillsPage() {
         if (drillNoticeShows()) kit.sideText(drillNotice);
         return planRows();
     }
-    if (drill) {
-        if (kit.side(practiceFor(drillFile) ? "EDIT A COPY" : tr("EDIT THIS DRILL"))) return editDrill(drillFile);
+    if (drill && !deathmatch()) {
+        if (kit.side(practiceFor(drillFile) ? tr("EDIT A COPY") : tr("EDIT THIS DRILL"))) return editDrill(drillFile);
         if (kit.side(tr("COPY DRILL CODE"))) shareDrill(drillFile);
         if (kit.side(tr("LEAVE THE DRILL"))) {
             leaveDrill();
@@ -309,8 +312,8 @@ void App::drillList(bool defense) {
         if (const std::string now = (d.hold ? std::string(tr("HOLD ANGLES")) + " - " : std::string()) + tr(siteTitle(d.site)); !any || now != site) kit.section((site = now).c_str());
         any = true;
         ImGui::PushID(textOf(d.file.filename()).c_str());
-        const std::string detail = std::to_string(d.spots) + (defense ? tr(" path") : tr(" place")) + (!inEnglish() || d.spots == 1 ? "" : "s");
-        const int button = practiceFor(d.file) ? kit.actions(d.name, detail, {tr("PLAY"), "EDIT COPY", tr("SHARE")})
+        const std::string detail = std::to_string(d.spots) + (defense ? trPlural(" path", d.spots) : trPlural(" place", d.spots));
+        const int button = practiceFor(d.file) ? kit.actions(d.name, detail, {tr("PLAY"), tr("EDIT COPY"), tr("SHARE")})
             : kit.actions(d.name, detail, {tr("PLAY"), tr("EDIT"), tr("SHARE"), tr("DELETE")}, d.spots ? 0 : 5);
         if (button == 0) plays = d.file;
         else if (button == 1) edits = d.file;

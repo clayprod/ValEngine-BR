@@ -49,6 +49,7 @@ struct Settings {
     float killBanner = 1, skull = 1;
     float botsGun = 13;  // see BotGun; -1: each one with any of them
     float botsRank = 8;  // Radiant, see kRanks
+    float deathmatchGoal = 40;  // kills that win it
     float rangeInfiniteAmmo = 1;  // Skins Range only: keep the magazine full
     float rangeBackground = float(RangeBackground::Practice);
     std::string rangeImage;  // path chosen in the range, in UTF-8

@@ -30,10 +30,10 @@ struct Program {
     struct Next {
         std::wstring map;  // the name of its file, without the extension
         std::filesystem::path drill;  // one made in the editor, to play as soon as the map opens
+        bool deathmatch = false;  // or this
     };
     std::wstring map;  // the one chosen in the main menu
-    bool defense = false;  // and the side of its drills
-    bool hold = false;  // the angles to hold, apart from the other defenses
+    enum class Side { Attack, Defense, Hold, Deathmatch } side = Side::Attack;  // and what is seen of it: the drills of a side, the angles to hold, or the deathmatch
     // Presets are indices into practices(). The session survives returning to Play.
     bool showPractice = false, routineRead = false;
     int siteFilter = 0, skillFilter = 0, sideFilter = 0;
