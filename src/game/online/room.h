@@ -19,6 +19,7 @@ struct RoomSettings {
     int places = 10;
     bool bots = true;  // in the places nobody has
     int rank = 3, goal = Deathmatch::kGoal;
+    bool again = true;  // another match after each one; without it, whoever has the room says what comes next
     float mostRewind = .2f;  // seconds the others go back for who sees them late
 };
 
@@ -31,6 +32,9 @@ public:
     Bots bots;  // the places; who reads its shots, steps and kills empties them
     const Deathmatch& match() const { return match_; }
 
+    bool over() const { return match_.over(); }
+    std::vector<Deathmatch::Call> takeCalls() { return std::exchange(match_.calls, {}); }
+    void sit(int place);  // in that one: another room, after the match of the one before
     int join();  // the place, or -1 with no room
     void leave(int place);
     void take(int place, const RoomInput& input);

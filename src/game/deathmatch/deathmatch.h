@@ -46,6 +46,7 @@ public:
     static float windowAfter(int streak);  // seconds for the next kill
     std::array<int, Peek::kStyles> peeks{};  // how many corners they came out of in each way
     int held = 0, heldOff = 0;  // and how many angles they went to hold; of those, off angles
+    float wait() const { return wait_; }  // seconds until it starts
     void setAbsent() { absent_ = down_ = true; }  // on a server: nobody is the first fighter, and everybody has a place among the bots
     void forget(int who) { fighters_[size_t(who)] = {}; }  // another one took that place
     void arm(size_t which, BotGun gun) { actors_[which].gun = gun; }

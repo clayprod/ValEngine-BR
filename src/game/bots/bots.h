@@ -140,6 +140,7 @@ struct BotShot {
     Vec3 struck;  // with hits: where it reached another bot
     int hits = -1;  // that bot
     int regionHit = Body;  // and where it was hit
+    float took = 0;  // and how much
     bool kills = false;
 };
 

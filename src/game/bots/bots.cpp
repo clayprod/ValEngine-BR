@@ -389,6 +389,7 @@ void Bots::fire(Bot& b, const World& m, const Vec3& from, const Vec3& dir, float
         t.hits = who;
         t.struck = from + dir * wound.dist;
         t.regionHit = wound.region;
+        t.took = h.damage;
         t.kills = h.killed;
         if (h.killed) kills.push_back({t.who, who, b.gun, wound.region == Head, wound.wall});
     }

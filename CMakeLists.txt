@@ -54,6 +54,10 @@ add_library(val_rules STATIC
   src/game/drills/instincts.cpp
   src/game/drills/peek.cpp
   src/game/online/room.cpp
+  src/net/guest.cpp
+  src/net/host.cpp
+  src/net/sha256.cpp
+  src/net/wire.cpp
   src/game/drills/spike_routes.cpp
   src/game/drills/walker.cpp
   src/game/maps/alpine_range.cpp
@@ -91,7 +95,7 @@ add_library(val_rules STATIC
   src/game/weapons/recoil.cpp
   src/game/weapons/weapon_stats.cpp)
 target_include_directories(val_rules PUBLIC src PRIVATE "${CMAKE_BINARY_DIR}/generated")
-target_link_libraries(val_rules PUBLIC user32 PRIVATE lua)
+target_link_libraries(val_rules PUBLIC user32 bcrypt PRIVATE lua)
 
 # Video, sound and files. Knows nothing about weapons, bots or modes.
 add_library(val_engine STATIC
@@ -237,7 +241,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name room arena language abilities mods chat movement recoil bots crosshair shooting_error rhythm light attack_drill defense_drill deathmatch drill_code drill_kind retake spike narration walls ways scene sound valorant_config held_gun raw_mouse)
+foreach(name net room arena language abilities mods chat movement recoil bots crosshair shooting_error rhythm light attack_drill defense_drill deathmatch drill_code drill_kind retake spike narration walls ways scene sound valorant_config held_gun raw_mouse)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}" MODS_FOLDER="${CMAKE_SOURCE_DIR}/mods" DRILLS_FOLDER="${CMAKE_SOURCE_DIR}/extras/drills")

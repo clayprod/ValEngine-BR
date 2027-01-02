@@ -33,19 +33,25 @@ int Room::people() const {
 int Room::join() {
     for (size_t i = 0; i < size_t(settings_.places); i++) {
         if (seats_[i].who.here) continue;
-        const uint8_t life = seats_[i].who.life;
-        seats_[i] = {};
-        seats_[i].who.here = true;
-        seats_[i].who.life = life;  // what was still on its way from who had this place is of another life
-        match_.forget(int(i) + 1);
-        // the bot goes away, and comes back as this person
-        if (i < bots.list.size()) {
-            bots.dismiss(i);
-            bots.list[i].tDeath = rules_.respawn;
-        }
+        sit(int(i));
         return int(i);
     }
     return -1;
+}
+
+void Room::sit(int place) {
+    if (place < 0 || place >= settings_.places) return;
+    const size_t i = size_t(place);
+    const uint8_t life = seats_[i].who.life;
+    seats_[i] = {};
+    seats_[i].who.here = true;
+    seats_[i].who.life = life;  // what was still on its way from who had this place is of another life
+    match_.forget(place + 1);
+    // the bot goes away, and comes back as this person
+    if (i < bots.list.size()) {
+        bots.dismiss(i);
+        bots.list[i].tDeath = rules_.respawn;
+    }
 }
 
 void Room::leave(int place) {
@@ -209,6 +215,7 @@ void Room::hit(size_t which, const Vec3& from, const Vec3& dir, const std::array
         t.regionHit = best.region;
         t.kills = h.killed;
         t.wall = left < 1;
+        t.took = best.damage;
     }
     bots.shots.push_back(t);
 }
@@ -254,8 +261,16 @@ void Room::shoot(size_t which, float dt) {
 }
 
 void Room::step() {
+    // the dead press keys too: only the weapon they ask for counts, for the next life
+    for (size_t i = 0; i < bots.list.size() && i < seats_.size(); i++) {
+        Seat& s = seats_[i];
+        if (bots.list[i].alive || !s.who.here || s.waiting.empty()) continue;
+        if (s.waiting.front().buys >= 0) s.who.gun = BotGun(s.waiting.front().buys);
+        s.who.done = s.waiting.front().number;
+        s.waiting.pop_front();
+    }
     tick_++;
-    if (match_.over()) {
+    if (match_.over() && settings_.again) {
         match_.reset(++seed_);
         for (Bot& b : bots.list) b.alive = b.exists = false, b.tDeath = rules_.respawn;
     }
