@@ -145,28 +145,68 @@ void World::prepare() {
     for (size_t i = 1; i < start_.size(); i++) start_[i] += start_[i - 1];
     items_.resize(start_.back());
     auto pos = start_;
+    places_.resize(items_.size());
     lows_.resize(items_.size());
     highs_.resize(items_.size());
     each([&](size_t c, uint32_t i) {
         const uint32_t k = pos[c]++;
+        const Tri& t = tri_[i];
         items_[k] = i;
-        lows_[k] = tri_[i].part ? -INFINITY : tri_[i].zmin;
-        highs_[k] = tri_[i].part ? INFINITY : tri_[i].zmax;
+        places_[k] = place({{t.xmin, t.ymin, 0}, {t.xmax, t.ymax, 0}}, c, false) | (t.who == 1 ? kNotSeen : t.who == 2 ? kNotSolid : 0);
+        lows_[k] = t.zmin;
+        highs_[k] = t.zmax;
     });
+    moving_.clear();
+    holdsMoving_.assign(size_t(nx_) * ny_, false);
+    if (parts_.size() == 1) return;
+    for (size_t c = 0; c + 1 < start_.size(); c++)
+        for (uint32_t k = start_[c]; k < start_[c + 1]; k++)
+            if (const unsigned char part = tri_[items_[k]].part) {
+                if (holdsMoving_[c] && moving_.back().until == k && moving_.back().part == part) moving_.back().until++;
+                else moving_.push_back({k, k + 1, part});
+                holdsMoving_[c] = true;
+            }
 }
 
-// The triangles of a cell that have some part between two heights, in their order. Most of a cell is above or below what is asked, and of that only
-// the heights are read, four at a time: each triangle is somewhere else in the memory, and going there is what takes long.
-template <class Visit> void World::between(size_t cell, float low, float high, Visit visit) const {
-    uint32_t i = start_[cell];
-    const uint32_t end = start_[cell + 1];
-    const __m128 lows = _mm_set1_ps(low), highs = _mm_set1_ps(high);
+// Where a box is in a cell, seen from above: for each axis, how far its start is from the start of the cell and its end from the end, in 128ths.
+// What sticks out counts as at the edge, and something further on never gets a smaller number. Of what is asked (asks) the start is swapped with the
+// end: if any of the four numbers of a triangle is larger than the asked one, they do not touch.
+uint32_t World::place(const Box& b, size_t cell, bool asks) const {
+    const auto at = [](float v, float base) { return uint32_t(std::clamp((v - base) * (128 / kCell), 0.f, 127.f)); };
+    const float x = x0_ + float(cell % nx_) * kCell, y = y0_ + float(cell / nx_) * kCell;
+    const uint32_t xs[]{at(b.min.x, x), at(b.max.x, x)}, ys[]{at(b.min.y, y), at(b.max.y, y)};
+    return xs[asks] | (127 - xs[!asks]) << 8 | ys[asks] << 16 | (127 - ys[!asks]) << 24;
+}
+
+// Visits those of items_ from one place to another that may have some part inside of a box, in their order, without those with the mark of without.
+// Nearly all of a cell is somewhere else, and of that only the places are read, four at a time: each triangle is in another part of the memory, and
+// going there is what takes long.
+template <class Visit> void World::inside(size_t cell, uint32_t i, uint32_t end, const Box& box, uint32_t without, Visit visit) const {
+    const __m128i most = _mm_set1_epi32(int(place(box, cell, true))), marks = _mm_set1_epi32(int(kNotSeen | kNotSolid)), skipped = _mm_set1_epi32(int(without));
+    const __m128 lows = _mm_set1_ps(box.min.z), highs = _mm_set1_ps(box.max.z);
     for (; i + 4 <= end; i += 4) {
+        const __m128i at = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&places_[i])), beyond = _mm_subs_epu8(_mm_andnot_si128(marks, at), most);
+        unsigned left = unsigned(_mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(_mm_or_si128(beyond, _mm_and_si128(at, skipped)), _mm_setzero_si128()))));
+        if (!left) continue;
         const __m128 out = _mm_or_ps(_mm_cmplt_ps(_mm_loadu_ps(&highs_[i]), lows), _mm_cmpgt_ps(_mm_loadu_ps(&lows_[i]), highs));
-        for (unsigned in = unsigned(_mm_movemask_ps(out)) ^ 15u; in; in &= in - 1) visit(tri_[items_[i + uint32_t(std::countr_zero(in))]]);
+        for (left &= ~unsigned(_mm_movemask_ps(out)); left; left &= left - 1) visit(tri_[items_[i + uint32_t(std::countr_zero(left))]]);
     }
     for (; i < end; i++)
-        if (!(highs_[i] < low || lows_[i] > high)) visit(tri_[items_[i]]);
+        if (!(highs_[i] < box.min.z || lows_[i] > box.max.z)) visit(tri_[items_[i]]);
+}
+
+// The same for a whole cell. box(part) says what is asked as seen by a part: the box moves instead of the triangles.
+template <class Ask, class Visit> void World::between(size_t cell, uint32_t without, Ask box, Visit visit) const {
+    uint32_t i = start_[cell];
+    const uint32_t end = start_[cell + 1];
+    if (holdsMoving_[cell])
+        for (auto m = std::lower_bound(moving_.begin(), moving_.end(), i, [](const Moving& a, uint32_t at) { return a.from < at; });
+            m != moving_.end() && m->from < end; ++m) {
+            inside(cell, i, m->from, box(parts_[0]), without, visit);
+            if (const Part& part = parts_[m->part]; !part.gone) inside(cell, m->from, m->until, box(part), without, visit);
+            i = m->until;
+        }
+    inside(cell, i, end, box(parts_[0]), without, visit);
 }
 
 static Vec3 nearTri(Vec3 p, Vec3 a, Vec3 b, Vec3 c) {
@@ -241,8 +281,12 @@ GroundContact World::deeper(Vec3 pes, float radius, float height) const {
         } else d = d * (1 / dist);
         r = {background, part.outwards(d), touched, std::fabs(f.z), true};
     };
+    const auto body = [&](const Part& part) {
+        const Vec3 p = part.inside(pes);
+        return Box{{p.x - radius, p.y - radius, p.z}, {p.x + radius, p.y + radius, p.z + height}};
+    };
     for (int y = ay; y <= by; y++)
-        for (int x = ax; x <= bx; x++) between(size_t(y) * nx_ + x, pes.z, pes.z + height, touch);
+        for (int x = ax; x <= bx; x++) between(size_t(y) * nx_ + x, kNotSolid, body, touch);
     for (const Loose& l : loose_) {
         const Box& b = l.around;
         if (b.min.x > pes.x + radius || b.max.x < pes.x - radius || b.min.y > pes.y + radius || b.max.y < pes.y - radius || b.min.z > pes.z + height || b.max.z < pes.z) continue;
@@ -296,10 +340,14 @@ template <class Visit> void World::along(const Vec3& from, const Vec3& d, bool w
         const float m0 = b0 + db * s0, m1 = b0 + db * s1;
         // what is all above or all below this stretch of the ray is most of the map
         const float z0 = from.z + d.z * s0, z1 = from.z + d.z * s1, low = std::min(z0, z1) - kRoom, high = std::max(z0, z1) + kRoom;
+        const auto around = [&](const Part& part) {
+            const Vec3 a = part.inside(from), b = a + part.inwards(d);
+            return Box{{std::min(a.x, b.x) - kRoom, std::min(a.y, b.y) - kRoom, low - part.by.z}, {std::max(a.x, b.x) + kRoom, std::max(a.y, b.y) + kRoom, high - part.by.z}};
+        };
         const int lowest = cell(std::min(m0, m1) - kRoom, baseB, nb), highest = cell(std::max(m0, m1) + kRoom, baseB, nb);
         for (int j = lowest; j <= highest; j++) {
             const size_t c = byX ? size_t(j) * nx_ + k : size_t(k) * nx_ + j;
-            between(c, low, high, [&](const Tri& t) {
+            between(c, withInvisible ? kNotSolid : kNotSeen, around, [&](const Tri& t) {
                 const Part& part = parts_[t.part];
                 if (t.zmax + part.by.z < low || t.zmin + part.by.z > high || t.who == (withInvisible ? 2 : 1) || part.gone) return;
                 meet(t, part);

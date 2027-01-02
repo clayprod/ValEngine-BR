@@ -140,7 +140,10 @@ private:
     static Tri triangle(const Vec3& a, const Vec3& b, const Vec3& c, int who, int surface, int part);
 
     void joinBodies();
-    template <class Visit> void between(size_t cell, float low, float high, Visit visit) const;
+    static constexpr uint32_t kNotSeen = 1u << 7, kNotSolid = 1u << 15;  // marks of who 1 and who 2, in bits that place() leaves free
+    uint32_t place(const Box& b, size_t cell, bool asks) const;
+    template <class Visit> void inside(size_t cell, uint32_t i, uint32_t end, const Box& box, uint32_t without, Visit visit) const;
+    template <class Ask, class Visit> void between(size_t cell, uint32_t without, Ask box, Visit visit) const;
     template <class Visit> void along(const Vec3& from, const Vec3& d, bool withInvisible, float& until, Visit visit) const;
 
     static constexpr float kCell = 200;
@@ -149,7 +152,13 @@ private:
     std::vector<Loose> loose_;
     std::vector<Part> parts_{1};  // the first is what never moves
     std::vector<uint32_t> start_, items_;
-    std::vector<float> lows_, highs_;  // the heights of each of items_, one after the other: everywhere for what moves
+    // of each of items_, one after the other, to leave it out without going to its triangle: its place() and marks, and its heights
+    std::vector<uint32_t> places_;
+    std::vector<float> lows_, highs_;
+    // the stretches of items_ that are of a part, never of more than one cell, and which cells have some
+    struct Moving { uint32_t from, until; unsigned char part; };
+    std::vector<Moving> moving_;
+    std::vector<bool> holdsMoving_;
     float x0_ = 0, y0_ = 0;
     int nx_ = 0, ny_ = 0;
 };
