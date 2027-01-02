@@ -316,6 +316,52 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         return l;
     }
 
+    // Most of them are boxes. What is not (arches, slopes, cylinders, cones) goes as thin columns of it, each one a box: whole, it would
+    // also kill who walks on the floor beside it.
+    void AddFallZone(Vector3[] f, Matrix4x4 m) {
+        if (f.Length == 0) return;
+        var lo = f.Aggregate(Vector3.Min);
+        var hi = f.Aggregate(Vector3.Max);
+        var size = hi - lo;
+        if (size.X <= 2e-3f || size.Y <= 2e-3f || size.Z <= 2e-3f) return;
+        var minZ = f.Min(v => Vector3.Transform(v, m).Z);
+        void Add(Vector3 from, Vector3 to) {
+            if (Matrix4x4.Invert(Matrix4x4.CreateScale((to - from) * .5f) * Matrix4x4.CreateTranslation((from + to) * .5f) * m, out var inv))
+                fallZones.Add((new(inv.M11, inv.M21, inv.M31), new(inv.M12, inv.M22, inv.M32),
+                    new(inv.M13, inv.M23, inv.M33), new(inv.M41, inv.M42, inv.M43), minZ));
+        }
+        var volume = 0.0;
+        for (var i = 0; i + 2 < f.Length; i += 3) volume += Vector3.Dot(f[i] - lo, Vector3.Cross(f[i + 1] - lo, f[i + 2] - lo)) / 6.0;
+        if (Math.Abs(volume) > .98 * size.X * size.Y * size.Z) {
+            Add(lo, hi);
+            return;
+        }
+        const int columns = 24;  // on each side
+        float w = size.X / columns, d = size.Y / columns;
+        for (var ix = 0; ix < columns; ix++)
+            for (var iy = 0; iy < columns; iy++) {
+                // a little off the middle: a line through an edge would count both of its triangles
+                float x = lo.X + (ix + .4983f) * w, y = lo.Y + (iy + .5029f) * d;
+                var crossed = new List<(float Z, int Side)>();
+                for (var i = 0; i + 2 < f.Length; i += 3) {
+                    Vector3 a = f[i], b = f[i + 1], c = f[i + 2];
+                    var area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+                    if (area == 0) continue;
+                    var u = ((x - a.X) * (c.Y - a.Y) - (y - a.Y) * (c.X - a.X)) / area;
+                    var v = ((b.X - a.X) * (y - a.Y) - (b.Y - a.Y) * (x - a.X)) / area;
+                    if (u >= 0 && v >= 0 && u + v <= 1) crossed.Add((a.Z + u * (b.Z - a.Z) + v * (c.Z - a.Z), Math.Sign(area)));
+                }
+                var inside = 0;
+                var start = 0f;
+                foreach (var (z, side) in crossed.OrderBy(q => q.Z)) {
+                    if (inside == 0) start = z;
+                    inside += side;
+                    if (inside == 0 && z - start > 1e-3f * size.Z)
+                        Add(new(lo.X + ix * w, lo.Y + iy * d, start), new(lo.X + (ix + 1) * w, lo.Y + (iy + 1) * d, z));
+                }
+            }
+    }
+
     void Collide(UStaticMeshComponent c) {
         var sm = c.GetOrDefault<FPackageIndex?>("StaticMesh")?.Load<UStaticMesh>();
         var b = sm?.BodySetup?.Load<UBodySetup>();
@@ -340,18 +386,7 @@ sealed partial class Map(DefaultFileProvider game, string code) {
         var m = InWorld(c);
         if (type.StartsWith("BP_RopeAscender")) return;  // the plane that says which way is which, not a wall
         if (type.Contains("PlayerKillVolume")) {
-            if (f.Length > 0) {
-                var lo = f.Aggregate(Vector3.Min);
-                var hi = f.Aggregate(Vector3.Max);
-                var center = (lo + hi) * .5f;
-                var half = (hi - lo) * .5f;
-                if (half.X > 1e-3f && half.Y > 1e-3f && half.Z > 1e-3f
-                    && Matrix4x4.Invert(Matrix4x4.CreateScale(half) * Matrix4x4.CreateTranslation(center) * m, out var inv)) {
-                    var minZ = f.Min(v => Vector3.Transform(v, m).Z);
-                    fallZones.Add((new(inv.M11, inv.M21, inv.M31), new(inv.M12, inv.M22, inv.M32),
-                        new(inv.M13, inv.M23, inv.M33), new(inv.M41, inv.M42, inv.M43), minZ));
-                }
-            }
+            AddFallZone(f, m);
             return;
         }
         if (PartOf(c) is var part and >= 0) {
