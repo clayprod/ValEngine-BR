@@ -377,6 +377,7 @@ int main() {
         k.rules.shootBack = false;
         k.run(3 + 8.5f);
         verifies("without defusing it explodes, and that is lost", float(k.drill.end() == DefenseDrill::End::Exploded && k.drill.score()->second == 1), 1, 1);
+        k.bots.onHurt = [](const Bot&, Hit& h) { h.found = false; };  // a mod that refuses every hit has no say in this
         const int before = int(k.bots.blast(k.drill.spike()->pos(), 1).size());
         const int dead = int(k.bots.blast(k.drill.spike()->pos(), 3500).size());
         verifies("   the explosion only reaches so far", float(before), 0, 0);
