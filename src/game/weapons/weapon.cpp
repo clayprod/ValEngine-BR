@@ -102,6 +102,8 @@ int Weapon::receive(Sound& sound, std::string& error, bool waitFor) {
             if (p) fx_.prepare(p, p->fx, p->pin);
         unseen_ = 0;
         if (only) {
+            for (WeaponNav& nv : nav_) nv.reset();
+            for (WeaponNav& nv : navAim_) nv.reset();
             startAction(drawing());
             aim_ = view_ = 0;
             way_ = {};
@@ -240,6 +242,8 @@ void Weapon::zero() {
     tSight_ = 99;
     recoil_.reset(++seed_);
     newSpring_ = true;
+    for (WeaponNav& nv : nav_) nv.reset();
+    for (WeaponNav& nv : navAim_) nv.reset();
     if (item_->skinPack) item_->skinPack->fx.zero();
     if (item_->skinPack)
         item_->skinPack->fx.rollPaint(unsigned(std::chrono::steady_clock::now().time_since_epoch().count() / 1000));
