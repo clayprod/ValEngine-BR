@@ -2,7 +2,7 @@
 #include "game/drills/drill_code.h"
 
 SavedDrill Practice::summary() const {
-    return {file, plan.fullTitle(), plan.spots.size(), plan.defense, plan.site, plan.title, group < 0};
+    return {file, plan.fullTitle(), plan.spots.size(), plan.defense, plan.site, plan.title, kindOfPractice(group, plan.title)};
 }
 
 const std::vector<Practice>& practices() {

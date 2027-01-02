@@ -203,6 +203,7 @@ void HudArt::loadFonts() {
 }
 
 const HudImage* HudArt::find(const std::string& name) const {
+    if (const auto i = own_.find(name); i != own_.end()) return &i->second;
     if (!pack_) return nullptr;
     const auto i = pack_->images.find(name);
     return i == pack_->images.end() ? nullptr : &i->second;
@@ -297,6 +298,17 @@ void HudArt::cover(const HudImage* g, ImVec2 at, ImVec2 size, const HudColor& ti
     const float wide = size.x / size.y, own = g->w / g->h, u = std::min(wide / own, 1.f) / zoom / 2, v = std::min(own / wide, 1.f) / zoom / 2;
     const float x0 = at.x * scale_, y0 = at.y * scale_, x1 = (at.x + size.x) * scale_, y1 = (at.y + size.y) * scale_;
     quad(g, {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}, {.5f - u, .5f - v}, {.5f + u, .5f + v}, tint.packed(), nullptr);
+}
+
+void HudArt::slanted(const HudImage* g, ImVec2 at, ImVec2 size, float lean, float middle, const HudColor& tint, float zoom) {
+    if (!g || !g->view || g->h <= 0 || size.y <= 0) return;
+    // the picture stands straight: each corner takes the point of it that is there
+    const float whole = size.x + lean, tall = size.y, scale = std::max(tall / g->h, whole / g->w) * zoom;
+    const float u = whole / (g->w * scale), v = tall / (g->h * scale);
+    const float u0 = std::clamp(middle - u / 2, 0.f, 1 - u), v0 = (1 - v) / 2, k = lean / whole;
+    const auto px = [&](float x, float y) { return ImVec2{x * scale_, y * scale_}; };
+    list()->AddImageQuad(ImTextureID(reinterpret_cast<intptr_t>(g->view.Get())), px(at.x + lean, at.y), px(at.x + whole, at.y), px(at.x + size.x, at.y + tall), px(at.x, at.y + tall),
+        {u0 + u * k, v0}, {u0 + u, v0}, {u0 + u * (1 - k), v0 + v}, {u0, v0 + v}, tint.packed());
 }
 
 void HudArt::tilted(const HudImage* g, ImVec2 middle, ImVec2 size, float angle, const HudColor& tint) {

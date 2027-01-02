@@ -1,66 +1,101 @@
 <div align="center">
 
-<img src="assets/logo.png" width="140" alt="ValEngine">
+<img src="assets/logo.png" width="140" alt="ClaysValEngine">
 
-# ValEngine BR
+# ClaysValEngine
 
-Treino de mira, pre-aim e ritmo com o jeito, as armas e os mapas do VALORANT.
+Aim, pre-aim, angle holding and rhythm training, with the feel, the weapons and the maps of VALORANT.
 
-**[Baixar o instalador](https://github.com/clayprod/ValEngine-BR/releases/latest/download/ValEngine-BR-Instalador.exe)**
+**[Download the installer](https://github.com/clayprod/ClaysValEngine/releases/latest/download/ClaysValEngine-Installer.exe)**
 
-<img src="assets/screenshot.jpg" width="900" alt="Jett na Ascent">
+<img src="assets/menu.jpg" width="900" alt="The main menu: Maps, Deathmatch, Arena, Rhythm and Skins Range">
 
 </div>
 
-É uma versão modificada do [ValEngine, de koalabrezo](https://github.com/koalabrezo/ValEngine), que fez o motor e quase tudo que está aqui.
-Projeto de fã, sem ligação com a Riot Games. O VALORANT e tudo que é lido dele pertencem à Riot Games.
+This is a modified version of [ValEngine, by koalabrezo](https://github.com/koalabrezo/ValEngine), who made the engine and most of what is here.
+It is a fan project, not affiliated with or endorsed by Riot Games. VALORANT and everything read from it belong to Riot Games.
 
-## Instalar
+## Install
 
-Precisa de Windows 10 ou 11 de 64 bits, do VALORANT instalado e de cerca de 10 GB livres.
+You need 64-bit Windows 10 or 11, VALORANT installed and about 10 GB of free space.
 
-1. Feche o VALORANT.
-2. Baixe e abra o instalador. Ele não é assinado, então o Windows pode avisar: "Mais informações" e "Executar assim mesmo".
-3. Abra o ValEngine BR. Na primeira vez ele lê os mapas, as armas e os sons do seu VALORANT, o que leva alguns minutos.
+1. Close VALORANT.
+2. Download and open the installer. It is not signed, so Windows may warn you: choose "More info" and then "Run anyway".
+3. Open ClaysValEngine. The first time, it reads the maps, the weapons and the sounds from your VALORANT, which takes a few minutes.
 
-Use sempre com o VALORANT fechado. O ValEngine não abre nem altera o jogo, mas a Riot não dá nenhuma garantia sobre programas como este.
+Only use it with VALORANT closed. It never opens or changes the game, but Riot gives no guarantee about programs like this one.
 
-## Atualizar
+It starts in English. Portuguese, Spanish, French and Chinese are in **General > Language**.
 
-Quando sai versão nova, o menu mostra o botão **Update**. Configurações, drills, músicas e skins escolhidas continuam como estão.
+## What you can play
 
-Depois de um patch do VALORANT, se aparecer que os arquivos não puderam ser lidos, baixe o instalador de novo e instale na mesma pasta.
+| | |
+| --- | --- |
+| **Maps** | 13 maps, each with its drills beside it |
+| **Deathmatch** | You against 13 bots, each one for itself, on any map |
+| **Arena** | Bots from all sides, without end: they strafe, jump, crouch and come back |
+| **Rhythm** | Shoot the orbs of a song, scored as in osu!, with five levels for each song |
+| **Skins Range** | Still targets, to try weapons and skins |
 
-## O que esta versão tem a mais
+### Drills
 
-- 470 drills em 13 mapas: pre-aim, off angles, cantos, regiões, retake e mira
-- aba **Segurar ângulo** em todos os mapas: 12 posições por mapa, com bots abrindo de lado sem parar
-- bots parados nos drills de pre-aim, e sorteio das posições pela frequência com que são usadas
-- modo Arena, com bots que andam, pulam, agacham e renascem
-- MSAA, filtro anisotrópico e raio-x (tecla H)
-- Rhythm com pontuação no estilo do osu!, cinco níveis por música e importação direta de mapas do osu!
-- 96 treinos prontos da Ascent em sequência (Play, Drills), bots Radiant mais naturais e novos fundos do Skins Range, de luucabg
-- troca de arma pela roda do mouse, de Axikop
-- correções de mxziino, clock e cyruswastaken: zonas de queda inclinadas, intervalo entre bots na defesa, abrir direto num drill com `--drill`
-- a mesma tecla para interagir e defusar, e importação de qualquer código de mira
+<img src="assets/drills.jpg" width="900" alt="The drills of a map, by what they train and by site">
 
-## Músicas do Rhythm
+More than 700 drills, listed by what they train and then by site:
 
-Nenhuma música vem junto, porque são obras de outros artistas. Baixe um mapa no site do osu! (arquivo `.osz`) e, no Rhythm, use **IMPORT FROM OSU!**, ou solte o arquivo em `beatmaps`, na pasta da instalação. Saem cinco níveis, de easy a extreme.
+- **Pre-aim:** bots that stand still in the spots players use. *Most used spots* draws them by how often they are used, *Full clear* has all of
+  them, and *Off angles*, *Rare corners* and *One area* go deeper.
+- **Hold angles:** you hold an angle and enemies swing it from the side, one after the other, without end.
+- **Retake:** take the site back and defuse, or defend a planted spike.
+- **Aim:** duels, microflicks, target switching and moving targets.
+- **Yours:** the ones you make in the editor, or import with the code of a friend.
 
-A arma tem o recuo e a dispersão do jogo. Para tiro sempre na mira, desligue *Recoil and Spread* nas opções do modo.
+Press **+** on any drill to add it to **My session**, which plays them one after the other, even across maps. **Mix 6** picks a varied session from
+the list you are looking at.
 
-No menu também dá para criar uma a partir de qualquer MP4, ou copiar pastas de músicas para `beatmaps`, na pasta da instalação.
+To make your own, choose a map, press **Walk the map**, and open the editor from the Esc menu.
 
-## Publicar uma versão
+### Rhythm
 
-1. Suba o número em `VERSION` (o último é sempre maior que o anterior) e faça o commit.
-2. `git tag v1.24.03` e `git push origin main v1.24.03`. O GitHub compila, testa, monta o instalador e publica.
+No songs are included, because they belong to other artists. Download a beatmap from the osu! site (an `.osz` file) and press
+**IMPORT FROM OSU!**, or drop the file into the `beatmaps` folder of the installation. You get five levels, from easy to extreme.
 
-Num patch do VALORANT, troque antes o segredo `VAL_AES_KEY` e a variável `VAL_GAME` (por exemplo `13.11`) em Settings, Secrets and variables, Actions.
+The weapon has the recoil and the spread of the game. To make every shot go to the crosshair, turn off *Recoil and Spread* in the options of the mode.
 
-O código é explicado em [Architecture](docs/ARCHITECTURE.md) e [Testing](docs/TESTING.md).
+## What this version adds to the original
 
-## Licença
+- The menu above: one card for each mode, and the drills inside the maps
+- 470 drills on 13 maps, 156 angles to hold, and sessions with drills of any map
+- Bots that stand still in pre-aim drills, and spots drawn by how often players use them
+- The Arena mode
+- X-ray (H), MSAA and anisotropic filtering
+- osu! scoring and direct import of osu! beatmaps
+- An installer, and an **Update** button that follows this repository
 
-[GNU GPL 3.0](LICENSE), como o original. O que é usado de outros está em [THIRD_PARTY.md](THIRD_PARTY.md).
+Thanks to luucabg for the 96 Ascent drills, the more natural Radiant bots and the Skins Range backgrounds, and to Axikop, mxziino, clock and
+cyruswastaken for changes that came from their pull requests.
+
+## Update
+
+When there is a new version, the menu shows the **Update** button. Your settings, drills, songs and skins stay as they are.
+
+After a VALORANT patch, if it says that the files could not be read, download the installer again and install it in the same folder.
+
+## Mods
+
+Mods are folders with a small Lua file, made or turned on in the **MODS** page of the menu. They are explained in [Mods](docs/MODS.md).
+
+## Publish a version
+
+1. Raise the number in `VERSION` (its last part is always higher than before) and commit.
+2. Tag it with the first three parts, `git tag v1.31.02`, and push: `git push origin main v1.31.02`. GitHub builds it, tests it, makes the installer
+   and publishes the release.
+
+After a VALORANT patch, first change the secret `VAL_AES_KEY` and the variable `VAL_GAME` (for example `13.11`) in
+Settings > Secrets and variables > Actions.
+
+The code is explained in [Architecture](docs/ARCHITECTURE.md) and [Testing](docs/TESTING.md).
+
+## License
+
+[GNU GPL 3.0](LICENSE), like the original. What it uses from others is in [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -23,7 +23,8 @@ void App::changeMatch(const DrillPlan* plan) {
         level.start = {};
         level.start.pos = plan->start + Vec3{0, 0, 1};
         level.startYaw = plan->yaw;
-        drillTitle = plan->fullTitle();
+        const DrillKind kind = kindOf(plan->title, plan->defense);  // the ones that come with the game are called as in the menu
+        drillTitle = kind.group == DrillKind::Yours ? plan->fullTitle() : (plan->site.empty() ? "" : plan->site + " - ") + tr(groupName(kind.group)) + ": " + kind.label;
     } else if (deathmatch()) {
         level.drill = Deathmatch::place();  // where one starts is for each match to say
         drillTitle = tr("Deathmatch");
@@ -179,12 +180,16 @@ void App::editorFrame() {
 void App::drillRows() {
     std::vector<std::string> ranks;
     for (const RankSkill& r : kRanks) ranks.push_back(tr(r.name));
-    int rank = int(settings.botsRank), ammo = int(settings.drillAmmo);
+    int rank = int(settings.botsRank), ammo = int(settings.drillAmmo), heal = int(settings.healOnKill);
     if (kit.dropdown(tr("Difficulty of the Bots"), rank, ranks)) settings.botsRank = float(rank);
     if (kit.dropdown(tr("Ammo"), ammo, {tr("Endless magazine"), tr("Endless, with reloading"), tr("As in a match")})) settings.drillAmmo = float(ammo);
+    if (kit.dropdown(tr("Heal on Kill"), heal, {tr("By mode"), tr("On"), tr("Off")},
+            tr("By mode: defense drills heal on each kill and attack drills do not.")))
+        settings.healOnKill = float(heal);
     abilityRow();
     kit.onOff(tr("Bots Shoot Back"), settings.botsShoot);
     kit.onOff(tr("Armor"), settings.botsArmor);
+    kit.onOff(tr("Headshot Only"), settings.headshotOnly, tr("Only headshots deal damage to bots."));
     kit.onOff(tr("Show Hitboxes"), settings.botsHitboxes);
 }
 
@@ -256,7 +261,9 @@ const std::vector<SavedDrill>& App::drillsOf(const std::string& map) {
         for (const Practice& item : holds())
             if (item.plan.map == map) list.drills.push_back(item.summary());
         std::stable_sort(list.drills.begin(), list.drills.end(), [](const auto& a, const auto& b) {
-            return a.hold != b.hold ? a.hold : comesBefore(a.site, b.site);
+            if (a.kind.goal != b.kind.goal) return a.kind.goal < b.kind.goal;
+            if (a.site != b.site) return comesBefore(a.site, b.site);
+            return a.kind.group < b.kind.group;
         });
     }
     return list.drills;
@@ -309,12 +316,12 @@ void App::drillList(bool defense) {
     bool any = false;
     for (const SavedDrill& d : all) {
         if (d.defense != defense) continue;
-        if (const std::string now = (d.hold ? std::string(tr("HOLD ANGLES")) + " - " : std::string()) + tr(siteTitle(d.site)); !any || now != site) kit.section((site = now).c_str());
+        if (const std::string now = std::string(tr(groupName(d.kind.group))) + " - " + tr(siteTitle(d.site)); !any || now != site) kit.section((site = now).c_str());
         any = true;
         ImGui::PushID(textOf(d.file.filename()).c_str());
         const std::string detail = std::to_string(d.spots) + (defense ? trPlural(" path", d.spots) : trPlural(" place", d.spots));
-        const int button = practiceFor(d.file) ? kit.actions(d.name, detail, {tr("PLAY"), tr("EDIT COPY"), tr("SHARE")})
-            : kit.actions(d.name, detail, {tr("PLAY"), tr("EDIT"), tr("SHARE"), tr("DELETE")}, d.spots ? 0 : 5);
+        const int button = practiceFor(d.file) ? kit.actions(d.kind.label, detail, {tr("PLAY"), tr("EDIT COPY"), tr("SHARE")})
+            : kit.actions(d.kind.label, detail, {tr("PLAY"), tr("EDIT"), tr("SHARE"), tr("DELETE")}, d.spots ? 0 : 5);
         if (button == 0) plays = d.file;
         else if (button == 1) edits = d.file;
         else if (button == 2) shareDrill(d.file);

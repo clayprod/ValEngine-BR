@@ -37,10 +37,11 @@ void App::drawHud() {
         }
         return;
     }
-    if (settings.showCrosshair > 0 && !bots.fallen) hudCrosshair();
-    if (settings.showHud <= 0) {
+    if (settings.showCrosshair > 0 && !bots.fallen && !mods.grabs && !mods.view && !(mods.rules[RuleNoCrosshair] > 0)) hudCrosshair();
+    if (settings.showHud <= 0 || mods.rules[RuleNoHud] > 0) {
         if (gameHud.art.ready()) {
             gameHud.begin(screenSize(), time);
+            if (settings.showHud > 0) drawMods();
             hudChat();
         }
         return;
@@ -52,14 +53,16 @@ void App::drawHud() {
         gameHud.brightBackground = level.isSkinsRange && (bg == RangeBackground::White || bg == RangeBackground::Image || bg == RangeBackground::Practice);
         if (gameHud.brightBackground) hudBacking(mode->endlessMagazine(settings));
         if (const float dark = darkness(); dark > 0) gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, {0, 0, 0, dark});
+        if (!rhythm && settings.shootingError >= 2) gameHud.drawShootingError(shotErrors);  // behind the killfeed, as in the game
         if (!rhythm) hudGame();
         arena ? hudArena() : hudTop();
         gameHud.drawVersion(options.version);
         hudChat();
         if (valid[ActScoreboard]) hudBoard();
+        drawMods();
     }
     if (botsActive() && settings.botsHitboxes > 0) hudHitboxes();
-    if (settings.showHud > 0 && settings.showInfo > 0) hudInfo();
+    if (settings.showHud > 0 && (settings.showInfo > 0 || showsShotText())) hudInfo();
 }
 
 // How narrow what is drawn on the screen has to be, to have the shape of the world when the window stretches it.
@@ -276,9 +279,15 @@ void App::hudInfo() {
         std::snprintf(b, sizeof b, "%.1fms", v);
         return std::string(b);
     };
-    std::vector<std::pair<std::string, std::string>> stats{{tr("Client FPS"), whole(averageFps)}, {tr("1% Low"), whole(worstFps)},
+    std::vector<std::pair<std::string, std::string>> stats;
+    if (settings.showInfo > 0) stats = {{tr("Client FPS"), whole(averageFps)}, {tr("1% Low"), whole(worstFps)},
         {tr("CPU (Game) Time"), ms(cost.game)}, {tr("CPU (Render) Time"), ms(cost.render)}, {tr("GPU Render Time"), ms(cost.gpu)},
         {tr("Used Physical Memory"), whole(memoryMb) + "MB"}, {tr("Speed"), whole(horizontalSpeed(player))}};
-    if (updateReady()) stats.push_back({tr("New version"), "Esc"});
+    if (showsShotText()) {
+        char b[24];
+        std::snprintf(b, sizeof b, "%.2f\xC2\xB0", double(shotErrors.current().total()));
+        stats.push_back({tr("Shooting Error"), b});
+    }
+    if (settings.showInfo > 0 && updateReady()) stats.push_back({tr("New version"), "Esc"});
     gameHud.drawStats(stats);
 }

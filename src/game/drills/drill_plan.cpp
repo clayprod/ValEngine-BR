@@ -172,7 +172,7 @@ std::vector<SavedDrill> savedDrills(const std::filesystem::path& folder, const s
     for (const auto& f : std::filesystem::directory_iterator(folder, e)) {
         DrillPlan p;
         if (f.path().extension() != L".drill" || !loadPlan(p, f.path()) || p.map != map) continue;
-        r.push_back({f.path(), p.fullTitle(), p.spots.size(), p.defense, p.site, p.title});
+        r.push_back({f.path(), p.fullTitle(), p.spots.size(), p.defense, p.site, p.title, kindOf(p.title, p.defense)});
     }
     std::sort(r.begin(), r.end(), [](const SavedDrill& a, const SavedDrill& b) {
         if (a.site != b.site) return comesBefore(a.site, b.site);

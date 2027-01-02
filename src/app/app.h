@@ -33,11 +33,13 @@
 #include "game/maps/ways.h"
 #include "game/modes/game_mode.h"
 #include "game/settings/settings.h"
+#include "app/mod_bridge.h"
 #include "game/abilities/ability_view.h"
 #include "game/spike/spike_view.h"
 #include "game/ui/chat_log.h"
 #include "game/ui/countdown.h"
 #include "game/ui/kill_banner.h"
+#include "game/ui/shooting_error.h"
 #include "game/weapons/impacts.h"
 #include "game/weapons/skins.h"
 #include "game/weapons/weapon.h"
@@ -83,6 +85,7 @@ private:
     void beginInterface();  // of a frame: the mouse and the size are the ones of the screen, not of the window
     void advanceClock();
     void close();
+    void keepSettings();
     void message(const std::string& text, const char* title, UINT icon) const;
     bool playing() const { return !ui.menuOpen && (ui.focused || test.on); }
     const Camera& viewCamera() const { return test.hasCamera ? test.camera : camera; }
@@ -140,9 +143,10 @@ private:
     float darkness() const;  // of the end of the player, from 0 to 1
     void hearSteps(const Vec3& ear);
     float detourTo(const Vec3& at, const Vec3& ear) const;
-    float sideOf(const Vec3& from, const Vec3& ear) const;  // from -1 (left) to 1 (right) of who looks ahead
+    Direction directionOf(const Vec3& from, const Vec3& ear) const;
     int surfaceUnder(const Vec3& feet, int otherwise) const;
     void playerShot(std::vector<Bullet>& bullets, const Damage& damage, bool isNew);
+    void tellShot(const std::vector<Bullet>& bullets);  // the mods
     void rhythmShot(std::vector<Bullet>& bullets);
     void rhythmKills();
     bool showsBanner() const;
@@ -159,7 +163,7 @@ private:
     void simulate();
     void leaveFallZones();
     void dieOfMap(const std::string& by);
-    void playSteps(const MovementSettings& mov);  // after each step of the movement
+    void playSteps(const Command& c, const MovementSettings& mov);  // after each step of the movement
     void placeCamera();
     float zoomedFov() const;
     void updateWeapons();
@@ -280,7 +284,7 @@ private:
     void buy(const std::string& weaponName);
 
     // menu/pause_menu.cpp: the menu over the match, which is also the main menu
-    enum Page { MatchPage, CollectionPage, GeneralPage, ControlsPage, CrosshairPage, VideoPage, AudioPage, kPages };
+    enum Page { MatchPage, CollectionPage, GeneralPage, ControlsPage, CrosshairPage, VideoPage, AudioPage, ModsPage, kPages };
     void drawMenu();
     void say(MenuKit::Cue cue);
     void menuSounds();  // once per frame: the volume, and what opens and closes
@@ -295,18 +299,24 @@ private:
 
     // menu/main_menu.cpp
     void playPage();
-    void practicePage();
+    enum PlayPage { HomePage, MapsPage, DeathmatchPage, kPlayPages };  // the pages of Play, in the main menu
+    void homePage();
+    void homeDeathmatch();
+    bool chooseMap();  // the list on the left; false: the one chosen is not here yet
+    void mapPicture(const std::string& title, ImVec2 at, ImVec2 size);
     void practiceSession();
-    void launchPractice(int index);
+    void sessionBar(const std::vector<const SavedDrill*>& shown);  // shown: the ones on the page, for the mix
+    void launchStep(const Program::Step& step);
     void loadRoutine();
     void saveRoutine();
-    bool placeCard(const std::wstring& map, ImVec2 at, ImVec2 size, const std::string& title, const std::string& about, bool isChosen = false, bool isHere = true);
+    bool placeCard(const std::wstring& map, ImVec2 at, ImVec2 size, const std::string& title, const std::string& about, bool isChosen = false, bool isHere = true,
+        const std::vector<const char*>* pictures = nullptr);  // pictures: of these maps, in the place of its own
     void mapsPage();
     void mapDrills(const std::wstring& map, const std::string& title);
     void addMap(const std::wstring& map, ImVec2 at, ImVec2 size);
     bool updates(const std::wstring& map) const;
-    enum class CardPress { None, Play, Share };
-    CardPress drillCard(ImVec2 at, ImVec2 size, const SavedDrill& drill);
+    enum class CardPress { None, Play, Share, Queue };
+    CardPress drillCard(ImVec2 at, ImVec2 size, const SavedDrill& drill, int queued);  // queued: its number in the session, 0 out of it
 
     // menu/settings_tabs.cpp and menu/crosshair_tab.cpp
     void generalPage();
@@ -332,6 +342,79 @@ private:
     void collectionSquare(ImVec2 at, const std::string& weaponName, const Skin* look, bool isOpen, bool isWorn);
     void deleteAllSkins();
     void deleteAllMaps();
+
+    // mods.cpp and menu/mods_page.cpp
+    friend class ModBridge;
+    friend class ModPoints;
+    struct Mods {
+        struct Live {
+            std::unique_ptr<ModScript> script;
+            size_t stamp = 0;  // of its files
+            bool runs = false, told = false;  // runs: false in the menu, where it is only read; told: the chat already said why it stopped
+        };
+        struct Event {
+            const char* name;
+            std::vector<ModValue> values;
+            ModScript::Fields table;
+        };
+        ModBridge bridge;
+        ModChoices choices;
+        std::vector<ModFile> list;
+        std::map<std::string, Live> live;  // the ones that are on
+        std::vector<Event> events;  // since the last frame
+        bool changed = false, grabs = false, played = false;
+        double scanned = -9, wrote = -9;
+        ModRules rules = standardRules();  // of all of them together
+        bool restarts = false;
+        int asking = 0;  // a mod is being asked in the middle of something: what would pull it from under the feet waits in later
+        std::vector<std::function<void()>> later;
+        std::vector<ModHost::Shot> shots;  // that do not come out of the weapon
+        bool extra = false;                // one of them is flying
+        std::string cause;                 // what is hurting the bots
+        std::optional<ModHost::View> view;  // where a mod put the camera
+        float shakes = 0;
+        float floor = -1e9f;  // the last one the player stood on, for the fall zones
+        std::array<bool, kActionCount> presses{}, pressing{}, stops{};  // what the mods press, and what they hide from the game
+        // what was so in the frame before, to tell them when it changes
+        struct { bool onGround = true, reloading = false, alive = true; std::string weapon; float fell = 0; std::vector<char> bots; } was;
+        std::array<bool, kActionCount> valid{}, kept{};  // the keys of this frame, before they were taken; and the ones still taken
+        long mouseX = 0, mouseY = 0;
+        // the page
+        std::string open, notice, deletes, keyOf;  // keyOf: the option whose key is being chosen
+        char name[40]{}, author[40]{};
+        int from = 0, topic = 0;  // from: the template
+        explicit Mods(App& a) : bridge(a) {}
+    } mods{*this};
+    std::filesystem::path modsFolder() const;
+    ModFile* modFile(const std::string& id);
+    void startMods();
+    void scanMods();
+    void turnMod(const std::string& id, bool on);
+    void restartMod(const std::string& id);
+    void setMod(const ModFile& f, const ModOption& o, float value);
+    void modEvent(const char* name, std::vector<ModValue> values = {}, ModScript::Fields table = {});
+    void modKeys();
+    bool askMods(const char* name, ModScript::Question& q);  // false: it does not happen
+    void modLater(std::function<void()> f);
+    void connectMods();
+    void modShots();
+    void modNews();
+    float modRule(ModRuleId r) const { return mods.rules[r]; }
+    BotRules modded(BotRules r) const;
+    bool ownMovement() const { return alive && mods.rules[RuleOwnMovement] > 0; }  // a mod moves the player
+    void modNow(const char* name, float dt);  // an event that does not wait for the next frame
+    bool outside() const;  // the camera is out of the eyes, by a mod
+    void modCamera();
+    struct Aim { Vec3 eye; float yaw = 0, pitch = 0; };
+    Aim aim() const;  // where the shots come from and go to
+    void drawMods();
+    void standBody(float since);  // the body of the player, seen from outside
+    void closeMods();
+    void modsPage();
+    void modsInstalled();
+    void modsCreate();
+    void modsHelp();
+    void installMod(const std::filesystem::path& folder);
 
     // menu/showcase.cpp: the skin being looked at
     void showSkin(const std::string& weaponName, const std::string& color, ImVec2 at, ImVec2 size);
@@ -375,6 +458,7 @@ private:
     WeaponButtons testButtons(bool fire);
     void testSequence();
     void testSound();
+    void testHear();
     void testMatch();
     void testStrip();
     void testTour();
@@ -388,6 +472,9 @@ private:
     Renderer& renderer;
     Settings settings;
     std::filesystem::path settingsFile;
+    std::string settingsKept;  // what the file has
+    double settingsAt = 0;  // when to look again
+    bool settingsOpen = false;
     HWND window = nullptr;
     float dpi = 1;
     Level level;
@@ -420,6 +507,8 @@ private:
     std::optional<std::pair<Player, float>> drillHome;  // where one starts in the map without a drill
     int drillStreak = 0;  // the last one seen
     Weapon weapon;
+    ShootingErrorGraph shotErrors;  // the recent shots of the Shooting Error graph
+    bool showsShotText() const { return !rhythm && (settings.shootingError == 1 || settings.shootingError == 3); }
     std::string weaponError;
     HitSounds hitSounds;
     std::vector<std::pair<int, size_t>> partsHeard;  // a part of the map and one of its sounds

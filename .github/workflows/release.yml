@@ -59,8 +59,8 @@ jobs:
           $version = (Get-Content VERSION -TotalCount 1).Trim() -replace '\.\d+$'
           & $iscc /Qp "/DVersao=$version" "/DPacote=$PWD\$from" "/O$PWD\build\package" tools\installer\ValEngine.iss
           if ($LASTEXITCODE) { throw 'The installer failed' }
-          $sum = (Get-FileHash build\package\ValEngine-BR-Instalador.exe -Algorithm SHA256).Hash.ToLower()
-          [IO.File]::AppendAllText("$PWD\build\package\SHA256SUMS.txt", "$sum  ValEngine-BR-Instalador.exe`n")
+          $sum = (Get-FileHash build\package\ClaysValEngine-Installer.exe -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::AppendAllText("$PWD\build\package\SHA256SUMS.txt", "$sum  ClaysValEngine-Installer.exe`n")
       - uses: actions/upload-artifact@v7
         with:
           name: ValEngine
@@ -84,5 +84,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { echo 'Baixe e abra o `ValEngine-BR-Instalador.exe`.'; echo; echo 'Quem ja tem o jogo atualiza pelo botao dentro dele. Se o VALORANT recebeu um patch e o ValEngine parou de ler os arquivos, rode o instalador de novo, na mesma pasta.'; echo; echo 'SHA-256:'; echo '```'; cat build/package/SHA256SUMS.txt; echo '```'; } > notes.md
-          gh release create "$GITHUB_REF_NAME" build/package/*.exe build/package/*.zip build/package/*.update build/package/update.txt build/package/SHA256SUMS.txt --title "ValEngine BR ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          { echo 'Download and open `ClaysValEngine-Installer.exe`.'; echo; echo 'If you already have it, press Update inside it. If VALORANT got a patch and its files can no longer be read, run the installer again, in the same folder.'; echo; echo 'SHA-256:'; echo '```'; cat build/package/SHA256SUMS.txt; echo '```'; } > notes.md
+          gh release create "$GITHUB_REF_NAME" build/package/*.exe build/package/*.zip build/package/*.update build/package/update.txt build/package/SHA256SUMS.txt --title "ClaysValEngine ${GITHUB_REF_NAME#v}" --notes-file notes.md

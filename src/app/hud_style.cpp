@@ -5,7 +5,7 @@
 #include <windows.h>
 
 namespace {
-    ImFont* numbers = nullptr;
+    ImFont *numbers = nullptr, *code = nullptr;
 
     // Chinese faces share the font bytes. Load them only on the first opt-in.
     std::vector<char> readFont(std::initializer_list<const char*> names) {
@@ -87,7 +87,11 @@ void hud::loadFonts() {
         numbers = ImGui::GetIO().Fonts->AddFontFromFileTTF(heavy, 32);
         mergeChinese(32, true);
     }
+    const char* even = "C:\\Windows\\Fonts\\consola.ttf";
+    code = std::filesystem::exists(even) ? ImGui::GetIO().Fonts->AddFontFromFileTTF(even, 20) : nullptr;
 }
+
+ImFont* hud::codeFont() { return code ? code : ImGui::GetFont(); }
 
 void hud::draw(Font f, ImVec2 c, float size, ImU32 color, const char* text, ImDrawList* list) {
     ImFont* font = fontOf(f);

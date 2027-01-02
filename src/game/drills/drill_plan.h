@@ -1,6 +1,7 @@
 // A drill made in the editor, as it is saved: where the player starts and every place where a bot may be. Each round draws some of them.
 #pragma once
 #include "engine/physics/collision.h"
+#include "game/drills/drill_kind.h"
 #include "game/spike/spike.h"
 #include <filesystem>
 #include <optional>
@@ -60,7 +61,7 @@ struct SavedDrill {
     size_t spots = 0;
     bool defense = false;
     std::string site, name;  // as in DrillPlan
-    bool hold = false;  // one of holds(): an angle to hold
+    DrillKind kind;  // where the menu shows it, and its name there
 };
 std::vector<SavedDrill> savedDrills(const std::filesystem::path& folder, const std::string& map);  // by site and name
 std::vector<std::string> regionsOf(const std::string& map);  // the parts of a map, as the game calls them: A, B, C, Mid

@@ -6,6 +6,7 @@
 #include "app/refresher.h"
 #include "engine/audio/sound.h"
 #include "engine/render/renderer.h"
+#include "game/drills/drill_kind.h"
 #include "game/weapons/skins.h"
 #include "update/updater.h"
 #include <filesystem>
@@ -33,11 +34,16 @@ struct Program {
         bool deathmatch = false;  // or this
     };
     std::wstring map;  // the one chosen in the main menu
-    enum class Side { Attack, Defense, Hold, Deathmatch } side = Side::Attack;  // and what is seen of it: the drills of a side, the angles to hold, or the deathmatch
-    // Presets are indices into practices(). The session survives returning to Play.
-    bool showPractice = false, routineRead = false;
-    int siteFilter = 0, skillFilter = 0, sideFilter = 0;
-    std::vector<int> routine;
+    DrillGoal goal = DrillGoal::PreAim;  // and which of its drills are seen
+    int playPage = 0;  // the one of Play that was open: it is still there on the way back from a map
+    // The drills to play one after the other, in any map. It survives going back to Play.
+    struct Step {
+        std::filesystem::path file;  // as SavedDrill has it
+        std::string map, site, label;
+        int group = 0;
+    };
+    bool routineRead = false;
+    std::vector<Step> routine;
     // The sounds of the menus: the click that opens a place is heard to its end while the place opens.
     std::vector<SoundEvent> menuSounds;
     Sound menuSound;

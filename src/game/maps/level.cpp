@@ -1,6 +1,7 @@
 #include "game/maps/level.h"
 #include "game/maps/alpine_range.h"
 #include "game/maps/arena_scene.h"
+#include "engine/assets/panes.h"
 #include <cmath>
 #include <filesystem>
 #include <iterator>
@@ -133,6 +134,7 @@ bool loadLevelFile(Level& level, std::string& error) {
     else if (level.hasMap && level.isBackdrop) placeSky(level.map);
     else if (level.hasMap && level.air.load(std::filesystem::path(level.file).replace_extension(L".air").wstring()))
         level.air.scale(level.map.indirectLight);
+    if (level.hasMap && !level.isBackdrop) level.map.collision.clear(findPanes(level.map));
     return level.hasMap;
 }
 

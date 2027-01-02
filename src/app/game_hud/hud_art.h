@@ -35,6 +35,11 @@ public:
     void loadFonts();  // after changing the interface language between frames
     bool ready() const { return pack_ != nullptr; }
     const HudImage* find(const std::string& name) const;
+    // A drawing that is not in the file, or none. Only between two images: what is being drawn may use the one it replaces.
+    void own(const std::string& name, HudImage image) { own_[name] = std::move(image); }
+    void disown(const std::string& name) { own_.erase(name); }
+    void disownAll(const std::string& start) { std::erase_if(own_, [&](const auto& o) { return o.first.starts_with(start); }); }
+    bool owns(const std::string& name) const { return own_.contains(name); }
 
     // Drawing. begin gives the size of the screen; positions and sizes come in units of the 1080 lines.
     void begin(ImVec2 screen);
@@ -52,6 +57,7 @@ public:
     void image(const HudImage* image, ImVec2 at, ImVec2 size, const HudColor& tint = {}, bool mirrored = false, bool flipped = false);
     void piece(const char* name, ImVec2 at, ImVec2 size, const HudColor& tint, bool mirrored);  // in whole pixels, to touch a rect
     void cover(const HudImage* image, ImVec2 at, ImVec2 size, const HudColor& tint = {}, float zoom = 1);  // fills it all, cutting what is left over
+    void slanted(const HudImage* image, ImVec2 at, ImVec2 size, float lean, float middle, const HudColor& tint = {}, float zoom = 1);  // the same, leaning to the right by lean at the top; middle: the part of the picture kept, from 0 to 1
     void tilted(const HudImage* image, ImVec2 middle, ImVec2 size, float angle, const HudColor& tint = {});  // turned clockwise
     void part(const char* name, ImVec2 at, ImVec2 size, float full, const HudColor& tint);  // from the left until full, from 0 to 1
     // around the center of the screen: distance up, turned clockwise by angle
@@ -102,6 +108,7 @@ private:
     void quad(const HudImage* image, const ImVec2 (&corner)[4], ImVec2 uv0, ImVec2 uv1, ImU32 color, const Material* m);
     void box(const HudImage* image, ImVec2 at, ImVec2 size, bool mirrored, bool flipped, ImU32 color, const Material* m);
     std::shared_ptr<const HudPack> pack_;
+    std::map<std::string, HudImage> own_;
     std::array<ImFont*, kFaces> fonts_{};
     std::array<float, kFaces> heights_{1.2f, 1.2f, 1.2f, 1.2f, 1.2f};  // of a line, for each unit of the size of the letters
     std::array<const HudImage*, 4> fire_{};

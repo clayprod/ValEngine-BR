@@ -110,7 +110,7 @@ void App::partSound(const std::string& name, int part, bool stops) {
             continue;
         }
         const Vec3 at = partHeardAt(part), d = at - camera.eye;
-        sound.playFollowed(s.event, s.curves, std::sqrt(dot(d, d)), sideOf(at, camera.eye), 0, part);
+        sound.playFollowed(s.event, s.curves, std::sqrt(dot(d, d)), directionOf(at, camera.eye), 0, part);
         if (std::find(partsHeard.begin(), partsHeard.end(), std::pair{part, i}) == partsHeard.end()) partsHeard.push_back({part, i});
         if (test.on) surfaceSounds.played += "part " + s.event.name + " at " + std::to_string(at.x) + ' ' + std::to_string(at.y) + ' ' + std::to_string(at.z) + '\n';
     }
@@ -120,7 +120,7 @@ void App::partSound(const std::string& name, int part, bool stops) {
 void App::followParts() {
     for (const auto& [part, i] : partsHeard) {
         const Vec3 at = partHeardAt(part), d = at - camera.eye;
-        sound.follow(level.map.partSounds[i].event, level.map.partSounds[i].curves, std::sqrt(dot(d, d)), sideOf(at, camera.eye), part);
+        sound.follow(level.map.partSounds[i].event, level.map.partSounds[i].curves, std::sqrt(dot(d, d)), directionOf(at, camera.eye), part);
     }
 }
 
@@ -140,7 +140,7 @@ void App::hudUse() {
     const auto [part, which] = alive && parts.count() ? parts.atHand(camera.eye) : MapParts::Hand{};
     if (part < 0) {
         if (!ropeAtHand()) return;
-        return gameHud.drawUse(useKey(), player.rope ? "DETACH" : "ATTACH");
+        return gameHud.drawUse(useKey(), player.rope ? tr("DETACH") : tr("ATTACH"));
     }
     const int seconds = int(std::ceil(parts.wait(part)));
     const PartCpu::Switch& s = level.map.parts[size_t(part)].switches[size_t(which)];

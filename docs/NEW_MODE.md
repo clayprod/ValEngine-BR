@@ -18,7 +18,7 @@ example to follow.
 6. **HUD**: the numbers of the mode go to the top of the screen and to the scoreboard of the game, in `hudTop` and `hudBoard`
    (`hud.cpp`). What is left uses the pieces of `src/app/hud_style.h` (`drawPair`, `drawStats`, `drawRow`, `draw`), without boxes or
    backgrounds. A new look is a change in that file, never in the mode.
-7. **Entry**: a line in `modes`, in `menu/main_menu.cpp`, and its image in `tools/extractor/Hud/Hud.cs` (`mode:<map>`).
+7. **Entry**: a card in `places`, in `menu/main_menu.cpp`, with the picture of a map, or its own in `tools/extractor/Hud/Hud.cs` (`mode:<map>`).
 
 Something any mode could use, such as the video player or the wall screen, goes in `src/engine` and knows nothing about the mode.
 

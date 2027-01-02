@@ -12,9 +12,9 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "ValEngine"
-            VALUE "ProductName", "ValEngine"
-            VALUE "LegalCopyright", "GNU GPL 3.0, github.com/koalabrezo/ValEngine"
+            VALUE "FileDescription", "ClaysValEngine"
+            VALUE "ProductName", "ClaysValEngine"
+            VALUE "LegalCopyright", "GNU GPL 3.0, github.com/clayprod/ClaysValEngine, from github.com/koalabrezo/ValEngine"
         END
     END
     BLOCK "VarFileInfo"

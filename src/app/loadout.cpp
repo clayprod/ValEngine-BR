@@ -297,7 +297,7 @@ void App::connectImpacts() {
             rangeBackdrop.hit(b.from + b.dir * touch.dist, time);
         if (!level.isSkinsRange || settings.rangeBackground == 0 || settings.rangeBackground == float(RangeBackground::Practice))
             impacts.wall(b.from, b.dir, touch, weapon.name(), weapon.skinColor(), weapon.skinEffects());
-        if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, touch.dist, 0);
+        if (hasSound) surfaceSounds.impact(sound, touch.kind, touch.surface, touch.dist, {});
         if (test.on) bulletLog += describe(b, touch);
     };
 }

@@ -34,7 +34,7 @@ const Rope* App::ropeAtHand() const {
 
 // Before the steps.
 void App::ropeKey() {
-    if (!clicked[ActUse] || canDefuse() || (parts.count() && parts.atHand(camera.eye).part >= 0)) return;
+    if (!clicked[ActUse] || canDefuse() || ownMovement() || (parts.count() && parts.atHand(camera.eye).part >= 0)) return;
     const Rope* r = ropeAtHand();
     if (!r) return;
     if (player.rope) letGo(player);
