@@ -28,6 +28,7 @@ endif()
 
 # Rules without video or sound: everything here is tested without opening a window.
 add_library(val_rules STATIC
+  src/engine/audio/muffle.cpp
   src/engine/core/data_versions.cpp
   src/engine/core/safe_file.cpp
   src/engine/physics/collision.cpp
@@ -212,7 +213,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name language abilities mods chat movement recoil bots crosshair rhythm light attack_drill defense_drill deathmatch drill_code spike narration walls ways scene valorant_config)
+foreach(name language abilities mods chat movement recoil bots crosshair rhythm light attack_drill defense_drill deathmatch drill_code spike narration walls ways scene muffle valorant_config)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}" MODS_FOLDER="${CMAKE_SOURCE_DIR}/mods")
