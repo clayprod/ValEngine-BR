@@ -341,6 +341,21 @@ int wmain(int argc, wchar_t** argv) {
     check(!went && read(third.play() / "extractor/extractor.dll") == "old" && read(third.play() / "next/app/extractor/extractor.dll") == "new", "if one file cannot go in, none does");
     check(update::install(third.root) && read(third.play() / "extractor/extractor.dll") == "new", "and it goes in the next time");
 
+    // interrupted in the middle, and then with a file that cannot be replaced
+    Install fourth(folder / "fourth", launcher, game);
+    write(fourth.play() / "next/app/version.txt", version + "\n");
+    write(fourth.play() / "previous/installing", "1");
+    fs::create_directories(fourth.play() / "previous/app/extractor");
+    fs::rename(fourth.play() / "extractor/extractor.dll", fourth.play() / "previous/app/extractor/extractor.dll");
+    write(fourth.play() / "extractor/extractor.dll", "new");
+    const HANDLE busy = CreateFileW((fourth.play() / L"version.txt").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    const bool mixed = update::install(fourth.root);
+    CloseHandle(busy);
+    check(!mixed && read(fourth.play() / "extractor/extractor.dll") == "old" && read(fourth.play() / "version.txt") == "1.13.09.1\n", "what was put before the interruption goes back too");
+    check(update::install(fourth.root) && read(fourth.play() / "extractor/extractor.dll") == "new" && read(fourth.play() / "version.txt") == version + "\n", "   and all of it goes in the next time");
+    update::goBack(fourth.root);
+    check(read(fourth.play() / "extractor/extractor.dll") == "old" && read(fourth.play() / "version.txt") == "1.13.09.1\n", "   with the whole version before to go back to");
+
     u.reset();
     for (int k = 0; k < 10; k++) {
         std::error_code e;
