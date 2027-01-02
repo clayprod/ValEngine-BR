@@ -34,6 +34,7 @@ Depois de um patch do VALORANT, se aparecer que os arquivos não puderam ser lid
 ## O que esta versão tem a mais
 
 - 470 drills em 13 mapas: pre-aim, off angles, cantos, regiões, retake e mira
+- aba **Segurar ângulo** em todos os mapas: 12 posições por mapa, com bots abrindo de lado sem parar
 - bots parados nos drills de pre-aim, e sorteio das posições pela frequência com que são usadas
 - modo Arena, com bots que andam, pulam, agacham e renascem
 - MSAA, filtro anisotrópico e raio-x (tecla H)
