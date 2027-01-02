@@ -192,6 +192,16 @@ int main() {
     mouse.pump(false);
     check(got.empty() && mouse.x == 0 && mouse.y == 0, "and nothing is left over");
     DestroyWindow(window);
+
+    // Windows gives up on a window after 5 s; it does not do it with the ones of HWND_MESSAGE
+    const HWND top = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, wc.hInstance, nullptr);
+    bool hung = !top;
+    for (const ULONGLONG start = GetTickCount64(); !hung && GetTickCount64() - start < 8000; Sleep(4)) {
+        mouse.pump(true);
+        hung = IsHungAppWindow(top);
+    }
+    check(!hung, "Windows never takes the game for one that stopped answering");
+    DestroyWindow(top);
     std::printf("%d failures\n", failures);
     return failures != 0;
 }
