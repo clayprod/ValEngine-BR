@@ -66,22 +66,16 @@ void RawMouse::pump(bool buffered) {
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) dispatch(m);
         return;
     }
-    // First all the readings that are waiting, together. Then every message but them: a fast mouse brings another one while the last is being
-    // taken, and one by one the frame would wait for it to stop. Those that came meanwhile stay for the next frame, where drain takes them.
+    // First all the readings that are waiting, together. Then the other messages in their order, until the mouse reports again: a fast one always
+    // has another reading, and the frame would wait for it to stop. What comes after that one stays for the next frame, where drain goes first.
+    // Never with a range of messages in PeekMessage: to Windows, who leaves some out has stopped answering, and after 5 s without the focus it
+    // puts a frozen image in the place of the window.
     const bool taken = drain();
-    // The ones below WM_INPUT are few and of the window; all of the keys, the writing and the mouse are above it, and keep their order.
-    // But the first one is of any kind: to Windows, who only asks for some of them has stopped answering, and after 5 s without the focus it puts
-    // a frozen image in the place of the window. It has to come before the others, or it does not count. If it is a reading, its window reads it.
-    bool first = true;
-    const auto next = [&] {
-        if (!taken || std::exchange(first, false)) return PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE) != 0;
-        return PeekMessageW(&m, nullptr, 0, WM_INPUT - 1, PM_REMOVE) || PeekMessageW(&m, nullptr, WM_INPUT + 1, UINT(-1), PM_REMOVE);
-    };
     // Windows also sends the cursor moving, which only matters to the menus: of several in a row the last one is enough, always before the
     // click that comes after it.
     MSG moved{};
     const auto start = std::chrono::steady_clock::now();
-    while (next()) {
+    while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
         if (m.message == WM_MOUSEMOVE || m.message == WM_NCMOUSEMOVE) {
             moved = m;
             if (std::chrono::steady_clock::now() - start > kLongest) break;  // they come faster than they are taken: the rest is for the next frame
@@ -89,6 +83,7 @@ void RawMouse::pump(bool buffered) {
         }
         if (moved.message && m.message != WM_INPUT) dispatch(std::exchange(moved, MSG{}));
         dispatch(m);
+        if (taken && m.message == WM_INPUT) break;  // if Windows did not give them together, they are taken one by one
     }
     if (moved.message) dispatch(moved);
 }
