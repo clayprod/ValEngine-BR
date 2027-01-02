@@ -61,7 +61,7 @@ void App::whileLoading(const std::vector<std::function<void()>>& jobs) {
     };
     double before = now();
     do {
-        ui.mouse.pump(settings.rawInputBuffer > 0);
+        ui.mouse.pump();
         const double t = now();
         drawLoading(float(std::min(t - std::exchange(before, t), .05)));
         limiter.waitFor(settings.menuFps > 0 ? settings.menuFps : 240);

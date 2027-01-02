@@ -1,4 +1,4 @@
-// VAL_POLLING: the real game while a mouse of 0, 1000, 4000 and 8000 Hz moves, with the Raw Input Buffer off and on. docs/TESTING.md.
+// VAL_POLLING: the real game while a mouse of 0, 1000, 4000 and 8000 Hz moves, with the buffer of RawMouse off and on. docs/TESTING.md.
 #pragma once
 #include <windows.h>
 #include <atomic>

@@ -340,7 +340,7 @@ bool App::testPolling() {
     if (elapsed() < 5) return true;  // what was still being read at the start is not what is measured
     const size_t before = polling->results().size();
     const bool goesOn = polling->step({frameGap * 1000, measures.pumpMs, measures.keysMs, std::abs(mouseX)});
-    settings.rawInputBuffer = polling->buffered() ? 1.f : 0.f;
+    test.pollsUnbuffered = polling->moving() && !polling->buffered();
     if (polling->results().size() != before)
         std::ofstream(test.folder / L"measurement.txt") << (test.pollsAsBefore ? "as before, " : "") << "limit " << test.fps << '\n' << polling->results();
     if (!goesOn) ui.quit = true;

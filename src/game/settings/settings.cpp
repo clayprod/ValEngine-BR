@@ -13,7 +13,6 @@ template <class F> static void fields(Settings& a, F f) {
     f("sens", a.sens, 0.001f, 10.f);
     f("ads_sens", a.adsSens, 0.01f, 10.f);
     f("scope_sens", a.scopeSens, 0.01f, 10.f);
-    f("raw_input_buffer", a.rawInputBuffer, 0.f, 1.f);
     f("toggle_crouch", a.toggleCrouch, 0.f, 1.f);
     f("toggle_walk", a.toggleWalk, 0.f, 1.f);
     f("show_crosshair", a.showCrosshair, 0.f, 1.f);

@@ -346,7 +346,7 @@ void App::beginInterface() {
 bool App::frame() {
     limiter.waitFor(ui.menuOpen ? settings.menuFps : settings.gameFps);
     frameStart = now();
-    ui.mouse.pump(settings.rawInputBuffer > 0);
+    ui.mouse.pump(!test.pollsUnbuffered);
     measures.pumpMs = (now() - frameStart) * 1000;
     if (test.on) {
         ui.menuOpen = test.menu;

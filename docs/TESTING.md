@@ -92,7 +92,7 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 ## Mouse of 8000 Hz
 
 `raw_mouse` in the automatic tests checks the sums without any mouse. For the whole way through Windows there is `build/Release/polling_probe.exe`,
-which reads with the code of the game, with "Raw Input Buffer" off, on, and changing in every frame, and with the cursor free, as in the menus, and held, as while
+which reads with the code of the game, with the buffer off, on, and changing in every frame, and with the cursor free, as in the menus, and held, as while
 playing:
 
 ```powershell
@@ -102,7 +102,7 @@ build/Release/polling_probe.exe real 500 10  # sends nothing: reads the mouse th
 
 It opens a small window, needs it in front and **moves the cursor** inside it, so only run it when nobody is using the computer. It stops as soon as
 another window comes to the front, and never clicks. Each line has the counts sent and received, which must be the same, and the milliseconds that reading took in
-each frame. Off is how the game read the mouse before the setting. What it sends is made by Windows, without USB or a driver: it proves that no
+each frame. Off is how the game read the mouse before; only the tests can turn it off. What it sends is made by Windows, without USB or a driver: it proves that no
 count is lost, not how a real mouse of 8000 Hz feels or what it costs. For that, use `real` with one, and the FPS in the game while it moves.
 `moves to the window per frame` are the messages of the cursor: with it held they must be close to 0.
 
@@ -113,7 +113,7 @@ $env:VAL_POLLING = '10'; $env:VAL_FULLSCREEN = '1'
 powershell -ExecutionPolicy Bypass -File tools/dev.ps1 run Ascent <folder> 500
 ```
 
-Eight runs of 10 s: 0 (no mouse), 1000, 4000 and 8000 Hz, each with the "Raw Input Buffer" off and on. It opens in front, or waits 15 s for a click on
+Eight runs of 10 s: 0 (no mouse), 1000, 4000 and 8000 Hz, each with the buffer off and on. It opens in front, or waits 15 s for a click on
 it, moves the view to one side and back, at the same pace whatever the rate, never clicks, and ends by itself or as soon as another window comes to the
 front. `measurement.txt` has for each run the mean FPS, the FPS of the slowest 1% and .1% of the frames, the longest frame, and the milliseconds per frame of
 the messages with the mouse (`input_ms`) and of the cursor and the keys (`keys_ms`). `VAL_POLLING="10 before"` leaves the cursor free and asks for every

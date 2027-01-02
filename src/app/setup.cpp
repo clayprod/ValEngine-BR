@@ -198,7 +198,7 @@ bool App::setup() {
     int shots = 0;
     while (!s.finished()) {
         ui.menuOpen = true;  // the window only gives the keys to the interface with a menu open, and Esc closes it
-        ui.mouse.pump(settings.rawInputBuffer > 0);
+        ui.mouse.pump();
         if (ui.quit) return false;
         s.step(now());
         beginInterface();
