@@ -31,29 +31,46 @@ namespace {
             h = nh;
         }
     }
+
+    std::optional<TextureCpu> decode(IWICImagingFactory* f, IWICBitmapDecoder* decoder, int most) {
+        P<IWICBitmapFrameDecode> frame;
+        P<IWICBitmapScaler> scaled;
+        P<IWICFormatConverter> converted;
+        UINT w = 0, h = 0;
+        if (FAILED(decoder->GetFrame(0, &frame)) || FAILED(frame->GetSize(&w, &h)) || !w || !h || w > kMostRead || h > kMostRead)
+            return {};
+        if (const UINT side = std::max(w, h); side > UINT(most)) w = std::max(1u, w * UINT(most) / side), h = std::max(1u, h * UINT(most) / side);
+        constexpr int kBlueFirst = 87;  // DXGI_FORMAT_B8G8R8A8_UNORM
+        TextureCpu t{kBlueFirst, 0, int(w), int(h), {}};
+        t.mips.emplace_back(size_t(w) * h * 4);
+        if (FAILED(f->CreateBitmapScaler(&scaled)) || FAILED(scaled->Initialize(frame.Get(), w, h, WICBitmapInterpolationModeFant))
+            || FAILED(f->CreateFormatConverter(&converted))
+            || FAILED(converted->Initialize(scaled.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))
+            || FAILED(converted->CopyPixels(nullptr, w * 4, UINT(t.mips[0].size()), t.mips[0].data())))
+            return {};
+        addSmaller(t);
+        return t;
+    }
 }
 
 std::optional<TextureCpu> readPicture(const std::filesystem::path& file, int most) {
     const Com com;
     P<IWICImagingFactory> f;
     P<IWICBitmapDecoder> decoder;
-    P<IWICBitmapFrameDecode> frame;
-    P<IWICBitmapScaler> scaled;
-    P<IWICFormatConverter> converted;
-    UINT w = 0, h = 0;
     if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f)))
-        || FAILED(f->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder))
-        || FAILED(decoder->GetFrame(0, &frame)) || FAILED(frame->GetSize(&w, &h)) || !w || !h || w > kMostRead || h > kMostRead)
+        || FAILED(f->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)))
         return {};
-    if (const UINT side = std::max(w, h); side > UINT(most)) w = std::max(1u, w * UINT(most) / side), h = std::max(1u, h * UINT(most) / side);
-    constexpr int kBlueFirst = 87;  // DXGI_FORMAT_B8G8R8A8_UNORM
-    TextureCpu t{kBlueFirst, 0, int(w), int(h), {}};
-    t.mips.emplace_back(size_t(w) * h * 4);
-    if (FAILED(f->CreateBitmapScaler(&scaled)) || FAILED(scaled->Initialize(frame.Get(), w, h, WICBitmapInterpolationModeFant))
-        || FAILED(f->CreateFormatConverter(&converted))
-        || FAILED(converted->Initialize(scaled.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))
-        || FAILED(converted->CopyPixels(nullptr, w * 4, UINT(t.mips[0].size()), t.mips[0].data())))
+    return decode(f.Get(), decoder.Get(), most);
+}
+
+std::optional<TextureCpu> pictureIn(std::string_view bytes, int most) {
+    const Com com;
+    P<IWICImagingFactory> f;
+    P<IWICStream> stream;
+    P<IWICBitmapDecoder> decoder;
+    if (bytes.empty() || FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) || FAILED(f->CreateStream(&stream))
+        || FAILED(stream->InitializeFromMemory(reinterpret_cast<BYTE*>(const_cast<char*>(bytes.data())), DWORD(bytes.size())))
+        || FAILED(f->CreateDecoderFromStream(stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, &decoder)))
         return {};
-    addSmaller(t);
-    return t;
+    return decode(f.Get(), decoder.Get(), most);
 }

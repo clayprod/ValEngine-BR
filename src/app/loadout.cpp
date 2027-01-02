@@ -1,5 +1,7 @@
 // Weapons, skins and everything that is read from the game in the background.
 #include "app/app.h"
+#include "app/mods.h"
+#include "engine/assets/picture.h"
 #include "game/ui/language.h"
 #include "engine/core/data_versions.h"
 #include "engine/core/safe_file.h"
@@ -251,6 +253,11 @@ void App::loadHud() {
     if (!program.hud) program.hud = HudArt::read(renderer.dev(), hudFile, hudError);
     if (!program.hud) return;
     gameHud.art.use(program.hud);
+    // Our own pictures. Without them, the card shows the ones of the game.
+    try {
+        if (const auto maps = pictureIn(embedded(L"CARD_MAPS"), 2048))
+            gameHud.art.own("card:maps", {createTextures(renderer.dev(), {*maps})[0], false, float(maps->w), float(maps->h)});
+    } catch (const std::exception&) {}
     countdown.load(gameHud.art.sounds[HudArt::CountdownSound]);
     if (std::string e; program.menuSounds.empty() && program.menuSound.init(e))
         program.menuSounds.assign(gameHud.art.sounds.begin() + HudArt::MenuHover, gameHud.art.sounds.end());

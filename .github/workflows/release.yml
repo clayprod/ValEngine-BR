@@ -1,11 +1,15 @@
-# A tag such as v1.17.00 builds the .zip and the installer here, from the code of the tag, and publishes the release: who has the game is offered it.
-# Started by hand, it only builds them, to try.
+# Every push to main is built and tested here. When VERSION has a number with no release yet, it is published: who has the game is offered it.
+# Started by hand on another branch, it only builds, to try.
 # The installer, and only it, takes the key (the secret VAL_AES_KEY) and the mappings of the game version in the variable VAL_GAME.
 name: Release
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths-ignore: ['**/*.md', 'server/**']
   workflow_dispatch:
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: write
   id-token: write
@@ -24,10 +28,21 @@ jobs:
       - name: What a change of the extractor affects
         shell: powershell
         run: tools/affected.ps1
-      - name: The tag is the version
-        if: github.ref_type == 'tag'
+      - name: What is left to translate
+        shell: powershell
+        run: tools/translations.ps1
+      - name: Is it a new version
+        id: version
         shell: bash
-        run: test "$GITHUB_REF_NAME" = "v$(cut -d. -f1-3 VERSION | tr -d '\r\n')"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(cut -d. -f1-3 VERSION | tr -d '\r\n')"
+          new=false
+          if [ "$GITHUB_REF" = refs/heads/main ] && ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" >/dev/null 2>&1; then new=true; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "$tag new=$new"
       - name: Build and test
         shell: powershell
         run: |
@@ -72,17 +87,18 @@ jobs:
             build/package/SHA256SUMS.txt
       # GitHub signs that this .zip came out of this repository; it only does it for public ones
       - uses: actions/attest-build-provenance@v4
-        if: github.ref_type == 'tag' && !github.event.repository.private
+        if: steps.version.outputs.new == 'true' && !github.event.repository.private
         with:
           subject-path: |
             build/package/*.exe
             build/package/*.zip
             build/package/*.update
       - name: Release
-        if: github.ref_type == 'tag'
+        if: steps.version.outputs.new == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           { echo 'Download and open `ClaysValEngine-Installer.exe`.'; echo; echo 'If you already have it, press Update inside it. If VALORANT got a patch and its files can no longer be read, run the installer again, in the same folder.'; echo; echo 'SHA-256:'; echo '```'; cat build/package/SHA256SUMS.txt; echo '```'; } > notes.md
-          gh release create "$GITHUB_REF_NAME" build/package/*.exe build/package/*.zip build/package/*.update build/package/update.txt build/package/SHA256SUMS.txt --title "ClaysValEngine ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" build/package/*.exe build/package/*.zip build/package/*.update build/package/update.txt build/package/SHA256SUMS.txt --title "ClaysValEngine ${TAG#v}" --notes-file notes.md

@@ -87,9 +87,8 @@ Mods are folders with a small Lua file, made or turned on in the **MODS** page o
 
 ## Publish a version
 
-1. Raise the number in `VERSION` (its last part is always higher than before) and commit.
-2. Tag it with the first three parts, `git tag v1.31.02`, and push: `git push origin main v1.31.02`. GitHub builds it, tests it, makes the installer
-   and publishes the release.
+Push to `main`. GitHub builds and tests it, and when the number in `VERSION` has no release yet it also makes the installer and publishes it. The last
+part of that number is always higher than before.
 
 After a VALORANT patch, first change the secret `VAL_AES_KEY` and the variable `VAL_GAME` (for example `13.11`) in
 Settings > Secrets and variables > Actions.

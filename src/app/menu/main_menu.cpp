@@ -75,7 +75,8 @@ bool App::placeCard(const std::wstring& map, ImVec2 at, ImVec2 size, const std::
     art.rect(at, size, MenuKit::dark());
     const HudColor lit{light, light, light};
     const float zoom = 1 + .06f * w - .03f * kit.held();
-    if (!pictures || pictures->size() < 2) art.cover(art.find("mode:" + (pictures ? pictures->front() : textOf(map))), at, size, lit, zoom);
+    if (pictures && pictures->size() > 1 && art.owns("card:maps")) art.cover(art.find("card:maps"), at, size, lit, zoom);
+    else if (!pictures || pictures->size() < 2) art.cover(art.find("mode:" + (pictures ? pictures->front() : textOf(map))), at, size, lit, zoom);
     else {
         // one beside the other, cut by the slant of the logo; the card cuts the ends
         const float n = float(pictures->size()), lean = size.y * .2f, each = (size.x + lean) / n;
