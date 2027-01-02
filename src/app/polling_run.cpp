@@ -8,8 +8,7 @@ namespace {
     constexpr int kRates[]{0, 1000, 4000, 8000};
     constexpr int kRuns = 2 * int(std::size(kRates));  // off and on
     constexpr double kPatience = 15, kSettles = .5;  // seconds: to come to the front; at the start of each run, not measured
-    constexpr int kCounts = 8000;  // per second at any rate, for the view to turn the same
-    constexpr int kTurns = 20;  // per second: it goes to one side and back
+    constexpr int kCounts = 8000;  // per second at any rate, for the view to turn the same, always to one side: back and forth would cancel out in a frame
 }
 
 bool PollingRun::step(const Frame& f) {
@@ -75,7 +74,7 @@ void PollingRun::send(int rate) {
         INPUT i{};
         i.type = INPUT_MOUSE;
         i.mi.dwFlags = MOUSEEVENTF_MOVE;
-        i.mi.dx = kCounts / rate * (events / (rate / kTurns) % 2 ? -1 : 1);
+        i.mi.dx = kCounts / rate;
         if (SendInput(1, &i, sizeof i) == 1) sent_ += kCounts / rate;
         events++;
     }
