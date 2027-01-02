@@ -200,6 +200,7 @@ float ModChoices::value(const ModFile& m, const ModOption& o) const {
 }
 
 bool ModChoices::read(const fs::path& file) {
+    if ((locked = isLocked(file))) return false;
     std::ifstream f(file);
     if (!f) return false;
     for (std::string l; std::getline(f, l);) {
@@ -224,6 +225,7 @@ bool ModChoices::read(const fs::path& file) {
 }
 
 bool ModChoices::write(const fs::path& file) const {
+    if (locked) return false;
     std::error_code e;
     fs::create_directories(file.parent_path(), e);
     fs::path fresh = file;
