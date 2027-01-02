@@ -219,29 +219,22 @@ bool ModBridge::onScreen(const Vec3& p, float& x, float& y) {
     return true;
 }
 
-namespace {
-    const std::map<std::string, Action> kNames{{"forward", ActForward}, {"back", ActBack}, {"left", ActLeft}, {"right", ActRight}, {"jump", ActJump}, {"crouch", ActCrouch},
-        {"walk", ActWalk}, {"fire", ActFire}, {"aim", ActAim}, {"reload", ActReload}, {"use", ActUse}, {"inspect", ActInspect}, {"primary", ActPrimary},
-        {"secondary", ActSecondary}, {"melee", ActMelee}, {"last_weapon", ActLastWeapon}, {"next_weapon", ActNextWeapon}, {"previous_weapon", ActPreviousWeapon}, {"ability1", ActAbilityC}, {"ability2", ActAbilityQ},
-        {"signature", ActAbilityE}, {"ultimate", ActUltimate}};
-}
-
 void ModBridge::press(const std::string& action) {
-    if (const auto a = kNames.find(action); a != kNames.end()) app.mods.presses[a->second] = true;
+    if (const auto a = modActions().find(action); a != modActions().end()) app.mods.presses[a->second] = true;
 }
 
 void ModBridge::stop(const std::string& action) {
-    if (const auto a = kNames.find(action); a != kNames.end()) app.mods.stops[a->second] = true;
+    if (const auto a = modActions().find(action); a != modActions().end()) app.mods.stops[a->second] = true;
 }
 
 bool ModBridge::down(const std::string& action) {
-    const auto a = kNames.find(action);
-    return a != kNames.end() && app.mods.valid[a->second];
+    const auto a = modActions().find(action);
+    return a != modActions().end() && app.mods.valid[a->second];
 }
 
 std::string ModBridge::keyOf(const std::string& action) {
-    const auto a = kNames.find(action);
-    if (a == kNames.end()) return {};
+    const auto a = modActions().find(action);
+    if (a == modActions().end()) return {};
     const auto& keys = app.settings.keys.t[a->second];
     return keyName(keys[0] ? keys[0] : keys[1]);
 }
