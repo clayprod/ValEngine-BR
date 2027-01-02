@@ -20,6 +20,7 @@ configure_file(src/engine/core/data_versions_text.h.in generated/data_versions_t
 # Rules without video or sound: everything here is tested without opening a window.
 add_library(val_rules STATIC
   src/engine/core/data_versions.cpp
+  src/engine/core/held_cursor.cpp
   src/engine/core/raw_mouse.cpp
   src/engine/core/safe_file.cpp
   src/engine/physics/collision.cpp
@@ -159,6 +160,7 @@ add_executable(ValEngine WIN32
   src/app/main.cpp
   src/app/narration.cpp
   src/app/options.cpp
+  src/app/polling_run.cpp
   src/app/refresher.cpp
   src/app/rhythm/hit_sounds.cpp
   src/app/rhythm/rhythm_editor.cpp

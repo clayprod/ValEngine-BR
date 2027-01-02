@@ -56,7 +56,7 @@ int App::run(HINSTANCE instance) {
         // a crash ends the test instead of opening a Windows dialog; and whoever is using the computer comes first
         SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-        SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+        SetPriorityClass(GetCurrentProcess(), test.polling > 0 ? NORMAL_PRIORITY_CLASS : BELOW_NORMAL_PRIORITY_CLASS);
     }
     if (options.preview) {
         std::error_code e;
@@ -103,7 +103,7 @@ int App::run(HINSTANCE instance) {
     restartBots();
     startReaders();
     connectCombat();
-    hands = !test.on || !test.keys.empty() || test.mouse || test.mouseDown;
+    hands = !test.on || !test.keys.empty() || test.mouse || test.mouseDown || test.polling > 0;
     startClock();
     startChat();
     if (test.on && !test.drill.empty()) {
@@ -176,7 +176,7 @@ bool App::openWindow(HINSTANCE instance) {
     }
     ui.ready = true;
     if (isFirst && (!test.on || test.visible)) ShowWindow(window, test.on ? SW_SHOWNOACTIVATE : SW_SHOW);
-    if (isFirst && !test.on) SetForegroundWindow(window);
+    if (isFirst && (!test.on || test.polling > 0)) SetForegroundWindow(window);
     return true;
 }
 
@@ -332,6 +332,7 @@ bool App::frame() {
     limiter.waitFor(ui.menuOpen ? settings.menuFps : settings.gameFps);
     frameStart = now();
     ui.mouse.pump(settings.rawInputBuffer > 0);
+    measures.pumpMs = (now() - frameStart) * 1000;
     if (test.on) {
         ui.menuOpen = test.menu;
         ui.shopOpen = test.shop;
@@ -353,7 +354,9 @@ bool App::frame() {
     alive = life > 0;
     // The menus change what is open during the frame; the decisions of this frame use what was open at its start.
     const bool isPlaying = playing();
+    const double keysStart = now();
     readKeys();
+    measures.keysMs = (now() - keysStart) * 1000;
     drillKeys();
     if (rhythm) {
         rhythm->update(dt, isPlaying && !ui.shopOpen, test.on ? test.volume : settings.musicVolume, settings);
@@ -430,7 +433,8 @@ bool App::frame() {
 void App::close() {
     if (ui.ready) chatMatch();
     sound.muteAll();
-    if (!ui.unattended) ClipCursor(nullptr);
+    cursor.release(window);
+    if (test.pollsAsBefore) ClipCursor(nullptr);
     const bool saved = test.on || saveSettings(settings, settingsFile);
     if (!saved) message(tr("Could not save the settings."), "ValEngine", MB_ICONWARNING);
     ui.ready = false;

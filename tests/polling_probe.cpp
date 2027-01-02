@@ -5,6 +5,7 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include "app/frame_clock.h"
+#include "engine/core/held_cursor.h"
 #include "engine/core/raw_mouse.h"
 #include <algorithm>
 #include <atomic>
@@ -17,8 +18,10 @@
 #include <vector>
 
 static RawMouse mouse;
+static HeldCursor cursor;
 static HWND window;
 static POINT center;  // of the window, on the screen
+static RECT inside;  // where the cursor may go
 static long moves = 0, readings = 0;  // messages that got to the window
 
 static LRESULT CALLBACK windowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
@@ -59,8 +62,13 @@ static void send(int rate, double seconds, Sent& sent) {
 
 enum class Way { Off, On, Changing };  // the setting; Changing: another one in every frame
 
-// rate 0: nothing is sent. hitch: in the middle, a frame of that many seconds.
-static bool measure(const char* name, int rate, Way way, float fps, double seconds, double hitch = 0) {
+// rate 0: nothing is sent. held: the cursor, as the game does while playing; free, as in its menus. hitch: in the middle, a frame of that many seconds.
+static bool measure(const char* name, int rate, Way way, bool held, float fps, double seconds, double hitch = 0) {
+    if (held) cursor.hold(window);
+    else {
+        cursor.release(window);
+        ClipCursor(&inside);
+    }
     mouse.pump(true);
     mouse.x = mouse.y = 0;
     moves = readings = 0;
@@ -85,21 +93,22 @@ static bool measure(const char* name, int rate, Way way, float fps, double secon
         cost.push_back((now() - before) * 1000);
         x += std::exchange(mouse.x, 0);
         y += std::exchange(mouse.y, 0);
+        if (held) cursor.hold(window);
         // a cursor stopped at the edge brings no message
-        if (POINT p; GetCursorPos(&p) && (std::abs(p.x - center.x) > 100 || std::abs(p.y - center.y) > 100)) SetCursorPos(center.x, center.y);
+        else if (POINT p; GetCursorPos(&p) && (std::abs(p.x - center.x) > 100 || std::abs(p.y - center.y) > 100)) SetCursorPos(center.x, center.y);
     }
     sender.join();
     const size_t n = cost.size();
     double sum = 0;
     for (const double c : cost) sum += c;
     std::sort(cost.begin(), cost.end());
-    const char* ways[]{"off", "on", "changing"};
+    const char *ways[]{"off", "on", "changing"}, *place = held ? "held" : "free";
     const bool same = x == sent.x && y == sent.y;
     if (rate)
-        std::printf("%-6s %5d Hz  %-8s sent %7.0f /s  counts sent %6ld %6ld  received %6ld %6ld  %s", name, rate, ways[int(way)],
+        std::printf("%-6s %5d Hz  %-8s cursor %s  sent %7.0f /s  counts sent %6ld %6ld  received %6ld %6ld  %s", name, rate, ways[int(way)], place,
             double(sent.events) / sent.seconds, sent.x, sent.y, x, y,
             sent.stopped ? "STOPPED: the window lost the focus" : same ? "same" : "DIFFERENT");
-    else std::printf("%-6s %-8s counts %6ld %6ld  readings one by one %.0f /s", name, ways[int(way)], x, y, double(readings) / seconds);
+    else std::printf("%-6s %-8s cursor %s  counts %6ld %6ld  readings one by one %.0f /s", name, ways[int(way)], place, x, y, double(readings) / seconds);
     std::printf("  | input ms per frame: mean %.4f  99%% %.4f  longest %.4f  | moves to the window per frame %.2f\n", sum / double(n),
         cost[std::min(n - 1, n * 99 / 100)], cost.back(), double(moves) / double(n));
     std::fflush(stdout);
@@ -135,7 +144,6 @@ int main(int count, char** words) {
     }
     POINT before;
     GetCursorPos(&before);
-    RECT inside;
     GetWindowRect(window, &inside);
     center = {(inside.left + inside.right) / 2, (inside.top + inside.bottom) / 2};
     SetCursorPos(center.x, center.y);
@@ -143,13 +151,17 @@ int main(int count, char** words) {
     for (const double start = now(); now() - start < .3; Sleep(5)) mouse.pump(true);
     bool ok = true;
     if (real) {
-        for (const Way way : {Way::Off, Way::On}) ok = measure("real", 0, way, fps, seconds) && ok;
+        for (const bool held : {false, true})
+            for (const Way way : {Way::Off, Way::On}) ok = measure("real", 0, way, held, fps, seconds) && ok;
     } else {
         for (const int rate : {1000, 2000, 4000, 8000})
-            for (const Way way : {Way::Off, Way::On}) ok = ok && measure("steady", rate, way, fps, seconds);
-        ok = ok && measure("change", 8000, Way::Changing, fps, seconds);
-        for (const Way way : {Way::Off, Way::On}) ok = ok && measure("hitch", 8000, way, fps, seconds, .5);
+            for (const bool held : {false, true})
+                for (const Way way : {Way::Off, Way::On}) ok = ok && measure("steady", rate, way, held, fps, seconds);
+        ok = ok && measure("change", 8000, Way::Changing, true, fps, seconds);
+        for (const bool held : {false, true})
+            for (const Way way : {Way::Off, Way::On}) ok = ok && measure("hitch", 8000, way, held, fps, seconds, .5);
     }
+    cursor.release(window);
     ClipCursor(nullptr);
     SetCursorPos(before.x, before.y);
     DestroyWindow(window);

@@ -60,6 +60,8 @@ struct TestOptions {
     bool refresh = false;  // reads again what is of an older version
     std::string updateFrom;  // where the new versions are, instead of GitHub: http://127.0.0.1:<port>
     bool update = false;  // presses the update button at 2 s
+    double polling = 0;  // above 0: seconds of each run of PollingRun
+    bool pollsAsBefore = false;  // with the cursor free and every key read, to compare
     double shotAt = 2.8;
     bool noEffects = false, download = false;
     float bloom = -1;

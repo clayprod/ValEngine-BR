@@ -110,6 +110,8 @@
 {"The same number as in VALORANT. Click the box to write it.", "与《无畏契约》的数值相同。点击数值框即可输入。"},
 {"Scoped Sensitivity Multiplier", "狙击镜灵敏度倍率"},
 {"ADS Sensitivity Multiplier", "开镜瞄准灵敏度倍率"},
+{"Raw Input Buffer", "原始输入缓冲"},
+{"Reads the mouse in batches, for polling rates above 1000 Hz, up to 8000. The sensitivity stays the same.", "分批读取鼠标数据，适合 1000 Hz 以上、最高 8000 Hz 的回报率。灵敏度不变。"},
 {"OTHER", "其他"},
 {"First Person Handedness", "第一人称持枪手"},
 {"Right", "右"},

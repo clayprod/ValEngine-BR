@@ -124,10 +124,9 @@ how a new version is found, downloaded and installed.
   Ascent is read by `Setup`; the others when the player adds them, one at a time, by `MapReads`, which `Program` keeps from one place to another.
   A `.map` put in the data folder by hand shows up too.
 - **Mouse:** `RawMouse` (`engine/core/raw_mouse.h`) takes the messages of the window, in `App::frame`, `whileLoading` and `setup`, and adds up the
-  raw counts, which `App::readKeys` empties once per frame. With "Raw Input Buffer" on, `GetRawInputBuffer` reads them in batches: `WM_INPUT`
-  must then stay in the queue, so nothing else may call `PeekMessage` without its filters. Off, each one is a message. The setting can change at any
-  moment. The messages of the cursor still exist, for the menus (`RIDEV_NOLEGACY` would also take away the clicks and the wheel), but only the last
-  of several in a row reaches the window.
+  raw counts, which `App::readKeys` empties once per frame. With "Raw Input Buffer" on, `GetRawInputBuffer` takes first all the readings that are
+  waiting; those that come meanwhile arrive as `WM_INPUT`, as all of them do with it off. The setting can change at any moment. While playing,
+  `HeldCursor` keeps the cursor on one point, so Windows has no movement of it to tell; in the menus only the last of several in a row reaches the window.
 - **Setting:** a field in `Settings`, a line in `fields()` and a row in its page, in `menu/settings_tabs.cpp`.
 
 ## Data

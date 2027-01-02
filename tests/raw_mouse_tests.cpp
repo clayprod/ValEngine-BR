@@ -1,8 +1,11 @@
 // The counts of the mouse: batches as Windows writes them, in every size, and the messages of the window around them. No mouse is moved.
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
+#include "engine/core/frame_stats.h"
+#include "engine/core/held_cursor.h"
 #include "engine/core/raw_mouse.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -139,6 +142,23 @@ int main() {
         broken = 0;
         check(mouse.drain(fromWaiting) && mouse.x == 9 && mouse.y == 12, "from one way to the other, each reading counts once");
     }
+
+    const auto held = [](const RECT& area, POINT at, LONG x, LONG y) {
+        const RECT p = HeldCursor::pointIn(area, at);
+        return p.left == x && p.top == y && p.right == x + 1 && p.bottom == y + 1;
+    };
+    const RECT left{-1920, 0, 0, 1080};  // a monitor to the left of the main one
+    check(held(left, {-500, 300}, -500, 300), "the cursor is held where it is");
+    check(held(left, {40, -7}, -1, 0) && held(left, {-3000, 1080}, -1920, 1079), "or on the nearest point of the window");
+
+    std::vector<double> times(2000, 2.);
+    times[7] = 12;
+    times[1500] = 8;
+    const auto nearby = [](double a, double b) { return std::abs(a - b) < 1e-9; };
+    const FrameStats some = FrameStats::of(times), one = FrameStats::of({4});
+    check(nearby(some.mean, (1998 * 2 + 12 + 8) / 2000.) && some.longest == 12 && some.p99 == 2, "mean and longest time of a list");
+    check(nearby(some.low1, (18 * 2 + 12 + 8) / 20.) && nearby(some.low01, 10), "the slowest 1% and .1%");
+    check(one.mean == 4 && one.low01 == 4 && one.p99 == 4 && FrameStats::of({}).longest == 0, "with one time, or none");
 
     // the window: a real queue of Windows, with messages only for it
     WNDCLASSEXW wc{sizeof wc};
