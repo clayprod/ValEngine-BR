@@ -36,6 +36,23 @@ static BulletPath shoot(const World& m, const BulletForce& force = {}, const Wal
     return crossWalls(m, {0, 3, 7}, {1, 0, 0}, 5000, rules, force);
 }
 
+// Whatever the numbers are, a ray ends and stays inside the grid.
+static void farAway() {
+    World m;
+    m.add({{-4000, -4000, -50}, {4000, 4000, 0}});
+    m.add({{100, -500, 0}, {150, 500, 400}});
+    m.prepare();
+    const float no = std::nanf(""), inf = INFINITY;
+    int found = 0;
+    for (const Vec3 v : {Vec3{no, no, no}, Vec3{no, 0, 60}, Vec3{0, no, 60}, Vec3{inf, 0, 60}, Vec3{0, -inf, 60}}) {
+        found += m.raycast({0, 0, 60}, v).found;
+        found += m.raycast(v, {0, 0, 60}).found;
+    }
+    verifies("a ray to nowhere ends, and finds nothing", float(found), 0, 0);
+    verifies("a very long one still finds the wall", m.raycast({0, 0, 60}, {1e12f, 0, 60}).found ? 1.f : 0.f, 1, 1);
+    verifies("   and the other way there is none", m.raycast({0, 0, 60}, {-1e12f, 0, 60}).found ? 1.f : 0.f, 0, 0);
+}
+
 static std::string kinds(const BulletPath& p) {
     std::string r;
     for (const Touch& t : p.touches) r += "FfNnE"[t.kind];
@@ -664,6 +681,7 @@ int main() {
     botAtDoor();
     feet();
     portals();
+    farAway();
     fallZones();
     std::printf("%d failures\n", failures);
     return failures != 0;

@@ -2,6 +2,7 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include "game/settings/valorant_config.h"
+#include "own_temp.h"
 #include <windows.h>
 #include <chrono>
 #include <cmath>
@@ -25,7 +26,7 @@ static void writeFile(const std::filesystem::path& p, const std::string& content
 }
 
 int main() {
-    const auto tempRoot = std::filesystem::temp_directory_path() / L"valengine_valorant_config_tests";
+    const auto tempRoot = ownTemp("valengine_valorant_config_tests");
     std::error_code ec;
     std::filesystem::remove_all(tempRoot, ec);
     std::filesystem::create_directories(tempRoot, ec);

@@ -68,7 +68,11 @@ void World::setLoose(int id, const std::array<Vec3, 8>& v, int who, int surface)
 
 void World::dropLoose(int id) { std::erase_if(loose_, [&](const Loose& l) { return l.id == id; }); }
 
-int World::cell(float v, float base, int n) const { return std::clamp(int(std::floor((v - base) / kCell)), 0, n - 1); }
+// What is too far for an int, or is not a number, has a cell too.
+int World::cell(float v, float base, int n) const {
+    const float at = std::floor((v - base) / kCell);
+    return at > 0 ? int(std::min(at, float(n - 1))) : 0;
+}
 
 // What is past the limits of an Item stays at them, on both sides of the comparison: nothing that meets is left out.
 World::Around World::around(int x, int y, const Vec3& min, const Vec3& max) const {
@@ -259,15 +263,15 @@ template <class Visit> void World::along(const Vec3& from, const Vec3& d, bool w
     const auto meet = [&](const Tri& t, const Part& part) {
         const Vec3 way = part.inwards(d), e1 = t.b - t.a, e2 = t.c - t.a, p = cross(way, e2);
         const float det = dot(e1, p);
-        if (std::fabs(det) < 1e-6f) return;
+        if (!(std::fabs(det) >= 1e-6f)) return;  // written so that what is not a number meets nothing
         const Vec3 v = part.inside(from) - t.a;
         const float a = dot(v, p) / det;
-        if (a < 0 || a > 1) return;
+        if (!(a >= 0 && a <= 1)) return;
         const Vec3 q = cross(v, e1);
         const float b = dot(way, q) / det;
-        if (b < 0 || a + b > 1) return;
+        if (!(b >= 0 && a + b <= 1)) return;
         const float h = dot(e2, q) / det;
-        if (h < 0 || h >= until) return;
+        if (!(h >= 0 && h < until)) return;
         const Vec3 n = cross(e1, e2);
         visit(t, h, part.outwards(n * (1 / std::sqrt(dot(n, n)))));
     };
@@ -283,7 +287,7 @@ template <class Visit> void World::along(const Vec3& from, const Vec3& d, bool w
     const bool byX = std::fabs(d.x) >= std::fabs(d.y);
     const float a0 = byX ? from.x : from.y, da = byX ? d.x : d.y, b0 = byX ? from.y : from.x, db = byX ? d.y : d.x;
     const float baseA = byX ? x0_ : y0_, baseB = byX ? y0_ : x0_;
-    const int na = byX ? nx_ : ny_, nb = byX ? ny_ : nx_, first = cell(a0, baseA, na), last = cell(a0 + da, baseA, na), way = da < 0 ? -1 : 1;
+    const int na = byX ? nx_ : ny_, nb = byX ? ny_ : nx_, first = cell(a0, baseA, na), last = cell(a0 + da, baseA, na), way = last < first ? -1 : 1;
     constexpr float kRoom = 1;
     for (int k = first;; k += way) {
         float s0 = 0, s1 = 1;
