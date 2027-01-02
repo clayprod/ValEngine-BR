@@ -357,17 +357,26 @@ int main(int, char**) {
     check(!s->log.empty() && s->log[0] == "0  nil", "no files, no programs, no compiled code");
     check(!run("include('../secret.txt')")->runs() && !run("sound.play('../../a.wav')")->runs() && !run("\x1bLua")->runs(), "nothing out of its folder");
     for (const char* slow : {"while true do end", "while true do pcall(function() while true do end end) end", "local c = coroutine.wrap(function() while true do end end) while true do pcall(c) end",
-             "function f() return xpcall(f, f) end while true do f() end", "setmetatable({}, {__gc = function() while true do end end})"}) {
+             "function f() return xpcall(f, f) end while true do f() end", "setmetatable({}, {__gc = function() while true do end end})",
+             "string.rep('', math.maxinteger)", "table.move({}, 1, math.maxinteger - 1, 2)", "table.move({}, 1, math.maxinteger - 1, 1, {})", "table.insert(setmetatable({}, {__len = function() return math.maxinteger - 1 end}), 1, 0)",
+             "table.remove(setmetatable({}, {__len = function() return math.maxinteger - 1 end}), 1)", "string.find(string.rep('a', 3000), string.rep('a-', 12) .. 'b')",
+             "string.gsub(string.rep('(', 300000), '%b()', '')", "string.find(string.rep('a', 5000), '%f[' .. string.rep('b', 20000000) .. ']')", "string.gsub(string.rep('a', 5000), '', string.rep('%0', 12000000))",
+             "string.find(string.rep('a', 10000000), string.rep('a', 5000000) .. 'b', 1, true)",
+             "local function rec(d) if d == 0 then return end for i = 1, 50 do coroutine.wrap(rec)(d - 1) end end rec(30)",
+             "local prev for k = 1, 40 do local d, c = {nil, nil, nil, nil, nil, nil, nil, ''}, setmetatable({}, {__index = tostring, __tostring = prev or string.char}) "
+             "if not prev then for i = 1, 8 do d[i] = '' end end prev = setmetatable(d, {__call = tostring, __tostring = table.concat, __index = prev and c or nil}) end tostring(prev)",
+             "local s = string.rep('a', 20000000) local t = {} for k = 1, 1000 do t[k] = s end table.sort(t)", "table.sort(setmetatable({}, {__len = function() return 2 ^ 31 - 2 | 0 end, __index = math.abs, __newindex = math.abs}), rawequal)"}) {
         auto one = std::make_unique<ModScript>(make(slow), host, c);
         one->limit = .05;
         const auto from = std::chrono::steady_clock::now();
         one->start();
         const bool stopped = !one->runs();
-        const bool isGc = std::string(slow).find("__gc") != std::string::npos;
         one.reset();
         const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
-        check((stopped || isGc) && took < 1.5, std::string("stops alone: ") + slow);
+        check(stopped && took < 1.5, std::string("stops alone: ") + slow);
     }
+    s = run("local m = {__index = {a = 1}} local t = setmetatable({}, m) print(t.a, getmetatable(t) == m, pcall(setmetatable, 1, {}))");
+    check(s->runs() && s->log[0].starts_with("1  true  false  bad argument #1 to 'setmetatable'"), "the other metatables are as in Lua " + s->error);
     check(!run("local t = {} while true do t[#t + 1] = string.rep('x', 1000000) .. #t end")->runs(), "the memory has an end");
     check(!run("string.rep('x', 1 << 40)")->runs() && !run("local t = {} t[1] = nil + 1")->runs(), "errors");
     s = run("function on_update() error('bad') end function on_start() input.grab(true) player.set_gravity(.1) end");

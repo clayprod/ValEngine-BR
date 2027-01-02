@@ -230,7 +230,7 @@ struct ModApi {
     }
 
     static void watch(lua_State* l, lua_Debug*) {
-        if (seconds() >= me(l).until_) throw TookTooLong{};
+        if (me(l).depth_ && seconds() >= me(l).until_) throw TookTooLong{};
     }
 
     static void needDraw(lua_State* l) {
@@ -1472,6 +1472,16 @@ struct ModApi {
         return 0;
     }
 
+    // While the code of a __gc runs, Lua calls no hook: nothing could stop it. So no table may have one.
+    static int setMetatable(lua_State* l) {
+        if (lua_istable(l, 2)) {
+            lua_pushliteral(l, "__gc");
+            if (lua_rawget(l, 2) != LUA_TNIL) luaL_error(l, "a mod cannot use __gc");
+            lua_pop(l, 1);
+        }
+        return lua_tocfunction(l, lua_upvalueindex(1))(l);  // the one of Lua
+    }
+
     static void open(lua_State* l) {
         for (const auto& [name, f] : {std::pair<const char*, lua_CFunction>{"_G", luaopen_base}, {LUA_TABLIBNAME, luaopen_table}, {LUA_STRLIBNAME, luaopen_string},
                  {LUA_MATHLIBNAME, luaopen_math}, {LUA_UTF8LIBNAME, luaopen_utf8}, {LUA_COLIBNAME, luaopen_coroutine}}) {
@@ -1482,6 +1492,9 @@ struct ModApi {
             lua_pushnil(l);
             lua_setglobal(l, name);
         }
+        lua_getglobal(l, "setmetatable");
+        lua_pushcclosure(l, setMetatable, 1);
+        lua_setglobal(l, "setmetatable");
         lua_getglobal(l, "string");
         lua_pushnil(l);
         lua_setfield(l, -2, "dump");
