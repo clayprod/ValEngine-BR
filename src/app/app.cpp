@@ -462,7 +462,7 @@ bool App::frame() {
 
 // What is chosen in the menus is kept at once, and not only on the way out: whatever ends the game later does not take it back.
 void App::keepSettings() {
-    if (time < settingsAt) return;
+    if (settingsFile.empty() || time < settingsAt) return;  // empty: what was there could not be read, and is kept
     const bool wasOpen = std::exchange(settingsOpen, ui.menuOpen);
     if (!ui.menuOpen && !wasOpen) return;
     settingsAt = time + 1;
