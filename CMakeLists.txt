@@ -20,6 +20,7 @@ configure_file(src/engine/core/data_versions_text.h.in generated/data_versions_t
 # Rules without video or sound: everything here is tested without opening a window.
 add_library(val_rules STATIC
   src/engine/core/data_versions.cpp
+  src/engine/core/raw_mouse.cpp
   src/engine/core/safe_file.cpp
   src/engine/physics/collision.cpp
   src/engine/render/air_light.cpp
@@ -180,7 +181,7 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name language abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene valorant_config)
+foreach(name language abilities chat movement recoil bots crosshair rhythm light attack_drill defense_drill drill_code spike narration walls ways scene valorant_config raw_mouse)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
   target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}")
@@ -195,6 +196,10 @@ add_test(NAME hud_text COMMAND hud_text_tests)
 add_executable(skin_text_tests tests/skin_text_tests.cpp)
 target_link_libraries(skin_text_tests PRIVATE val_game)
 add_test(NAME skin_text COMMAND skin_text_tests)
+
+# Not a test of the list: it takes the focus and moves the cursor. See docs/TESTING.md.
+add_executable(polling_probe tests/polling_probe.cpp)
+target_link_libraries(polling_probe PRIVATE val_rules winmm)
 
 add_executable(kill_banner_tests tests/kill_banner_tests.cpp)
 target_link_libraries(kill_banner_tests PRIVATE val_game)

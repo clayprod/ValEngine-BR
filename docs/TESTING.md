@@ -82,6 +82,21 @@ folder. It is `ValEngine.exe --test <folder> <fps> <menu> [map]` underneath. The
 
 `chat.txt`, in the folder of the results, has what the chat said.
 
+## Mouse of 8000 Hz
+
+`raw_mouse` in the automatic tests checks the sums without any mouse. For the whole way through Windows there is `build/Release/polling_probe.exe`,
+which reads with the code of the game, with "Raw Input Buffer" off, on, and changing in every frame:
+
+```powershell
+build/Release/polling_probe.exe 500 3        # at 500 FPS, 3 s each: sends known counts at 1000, 2000, 4000 and 8000 Hz
+build/Release/polling_probe.exe real 500 10  # sends nothing: reads the mouse that is moved by hand
+```
+
+It opens a small window, needs it in front and **moves the cursor** inside it, so only run it when nobody is using the computer. It stops as soon as
+another window comes to the front, and never clicks. Each line has the counts sent and received, which must be the same, and the milliseconds that reading took in
+each frame. Off is how the game read the mouse before the setting. What it sends is made by Windows, without USB or a driver: it proves that no
+count is lost, not how a real mouse of 8000 Hz feels or what it costs. For that, use `real` with one, and the FPS in the game while it moves.
+
 ## Study commands
 
 The extractor also has commands that show what is in the game files, in `tools/extractor/Study/StudyCommands.cs`. `tools/study` makes

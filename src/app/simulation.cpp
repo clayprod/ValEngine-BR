@@ -16,8 +16,8 @@ void App::readKeys() {
         ClipCursor(&r);
     } else if (!ui.unattended) ClipCursor(nullptr);
 
-    mouseX = std::exchange(ui.mouseX, 0);
-    mouseY = std::exchange(ui.mouseY, 0);
+    mouseX = std::exchange(ui.mouse.x, 0);
+    mouseY = std::exchange(ui.mouse.y, 0);
     if (test.on) mouseX = mouseY = 0;
     if (elapsed() > 2) {
         if (test.mouse) mouseX = std::exchange(test.mouse, 0);

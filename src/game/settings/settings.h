@@ -13,6 +13,7 @@ struct Settings {
     Language language = Language::English;
     // same as in the game: see degreesPerCount. adsSens and scopeSens multiply the sensitivity while aiming
     float sens = 0.4f, adsSens = 1, scopeSens = 1;
+    float rawInputBuffer = 1;  // the mouse is read in batches, see RawMouse; on, as in the game
     Keys keys;
     float toggleCrouch = 0, toggleWalk = 0;  // 0 hold, 1 toggle
     std::vector<Crosshair> crosshairs = std::vector<Crosshair>(1);

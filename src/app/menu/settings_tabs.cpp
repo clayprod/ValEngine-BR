@@ -60,6 +60,8 @@ void App::generalPage() {
     kit.slider(tr("Sensitivity: Aim"), settings.sens, .01f, 3, 3, tr("The same number as in VALORANT. Click the box to write it."));
     kit.slider(tr("Scoped Sensitivity Multiplier"), settings.scopeSens, .1f, 3, 3);
     kit.slider(tr("ADS Sensitivity Multiplier"), settings.adsSens, .1f, 3, 3);
+    kit.onOff(tr("Raw Input Buffer"), settings.rawInputBuffer,
+        tr("Reads the mouse in batches, for polling rates above 1000 Hz, up to 8000. The sensitivity stays the same."));
 
     kit.section(tr("OTHER"));
     kit.pair(tr("First Person Handedness"), settings.leftHanded, tr("Right"), tr("Left"), tr("The hand that holds the weapons, the knife and the abilities."));

@@ -35,16 +35,8 @@ static LRESULT CALLBACK windowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (ui.ready && (ui.menuOpen || ui.shopOpen || released) && ImGui_ImplWin32_WndProcHandler(h, m, w, l)) return 1;
     switch (m) {
         case WM_INPUT:
-            {
-                RAWINPUT ri;
-                UINT n = sizeof ri;
-                if (GetRawInputData(reinterpret_cast<HRAWINPUT>(l), RID_INPUT, &ri, &n, sizeof(RAWINPUTHEADER)) != UINT(-1)
-                    && ri.header.dwType == RIM_TYPEMOUSE && !(ri.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE)) {
-                    ui.mouseX += ri.data.mouse.lLastX;
-                    ui.mouseY += ri.data.mouse.lLastY;
-                }
-                break;
-            }
+            ui.mouse.read(l);  // what the buffer did not take
+            break;
         case WM_KEYDOWN:
             if (l & (1 << 30)) return 0;
             if (w == VK_ESCAPE) {
