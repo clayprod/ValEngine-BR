@@ -2,6 +2,7 @@
 #include "game/ui/language.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace {
     constexpr float kEyes = 165;
@@ -43,6 +44,7 @@ int DefenseDrill::living() const {
 void DefenseDrill::reset(unsigned seed) {
     rng_.seed(seed);
     kills_ = deaths_ = gotIn_ = best_ = wins_ = losses_ = 0;
+    fastest_ = 0;
     last_.reset();
     begin();
 }
@@ -56,6 +58,8 @@ void DefenseDrill::begin() {
     downAt_ = -1;
     end_ = End::None;
     came_ = gone_ = 0;
+    left_ = float(plan_.seconds);
+    corner_ = rng_() % plan_.spots.size();
     spike_.reset();
     if (plan_.spike) spike_.emplace(*plan_.spike, false);
     defusing_ = false;
@@ -72,7 +76,8 @@ void DefenseDrill::finish(End end) {
     if (ended()) return;
     end_ = end;
     sinceEnd_ = 0;
-    (end == End::Defused ? wins_ : losses_)++;
+    (end == End::Defused || end == End::Cleared ? wins_ : losses_)++;
+    if (const float took = float(plan_.seconds) - left_; end == End::Cleared && (fastest_ == 0 || took < fastest_)) fastest_ = took;
 }
 
 void DefenseDrill::gone() {
@@ -88,6 +93,11 @@ Command DefenseDrill::steer(Command c) const {
 
 std::vector<std::pair<const char*, std::string>> DefenseDrill::columns() const {
     if (plan_.spike) return {{tr("WON"), std::to_string(wins_)}, {tr("LOST"), std::to_string(losses_)}, {tr("KILLS IN A ROW"), std::to_string(best_)}};
+    if (plan_.wave) {
+        char time[16] = "-";
+        if (fastest_ > 0) std::snprintf(time, sizeof time, "%.1fs", fastest_);
+        return {{tr("WON"), std::to_string(wins_)}, {tr("LOST"), std::to_string(losses_)}, {tr("BEST"), time}};
+    }
     return {{tr("STREAK"), std::to_string(streak_)}, {tr("BEST"), std::to_string(best_)}, {tr("GOT IN"), std::to_string(gotIn_)}};
 }
 
@@ -96,6 +106,12 @@ Drill::News DefenseDrill::news() const {
     News n{"YOU DIED", std::to_string(streak_) + (streak_ == 1 ? tr(" KILL") : tr(" KILLS")), false, sinceEnd_, shown() - sinceEnd_};
     if (end_ == End::Exploded) n.text = "SPIKE DETONATED";
     if (end_ == End::Defused) n.text = "SPIKE DEFUSED", n.good = true;
+    if (end_ == End::TimeOut) n.text = "TIME OUT";
+    if (end_ == End::Cleared) {
+        char time[16];
+        std::snprintf(time, sizeof time, tr("%.1f SECONDS"), float(plan_.seconds) - left_);
+        n.text = "CLEARED", n.with = time, n.good = true;
+    }
     return n;
 }
 
@@ -104,12 +120,20 @@ void DefenseDrill::tick(float dt) {
         wait_ = std::max(0.f, wait_ - dt);
         return;
     }
-    if (spike_) spike_->step(dt);
+    if (spike_) {
+        spike_->quick = plan_.quickDefuse && plan_.enemies && gone_ >= plan_.enemies;
+        spike_->step(dt);
+    }
     if (ended()) {
         sinceEnd_ += dt;
         return;
     }
     gap_ -= dt;
+    if (plan_.wave) {
+        left_ = std::max(0.f, left_ - dt);
+        if (gone_ >= plan_.wave) finish(End::Cleared);
+        else if (plan_.seconds && left_ <= 0) finish(End::TimeOut);
+    }
     if (!spike_) return;
     hearDefuse();
     if (spike_->state() == Spike::Defused) finish(End::Defused);
@@ -118,10 +142,11 @@ void DefenseDrill::tick(float dt) {
 
 // Never where another one stands, nor the same place twice in a row; out of the sight of the player whenever there is a way.
 std::optional<size_t> DefenseDrill::draw(const std::vector<Bot>& list, const Vec3& eye) {
-    constexpr float kRoom = 90;
+    constexpr float kRoom = 90, kCorner = 220;
     std::vector<size_t> hidden, seen;
     for (size_t i = 0; i < plan_.spots.size(); i++) {
         const Vec3& at = plan_.spots[i].pos;
+        if (plan_.wave && away(at - plan_.spots[corner_].pos) > kCorner) continue;
         if (std::any_of(list.begin(), list.end(), [&](const Bot& b) { return b.alive && away(b.j.pos - at) < kRoom; })) continue;
         (world_->sees(at + Vec3{0, 0, kEyes}, eye) ? seen : hidden).push_back(i);
     }
@@ -136,7 +161,7 @@ std::optional<Vec3> DefenseDrill::appear(size_t which, const std::vector<Bot>& l
     if (which >= actors_.size()) actors_.resize(which + 1);
     if (std::exchange(actors_[which].alive, false)) gone();  // one that fell out of the map
     if (holds() || ended() || gap_ > 0 || living() >= plan_.atOnce) return {};
-    if (spike_ && plan_.enemies && came_ >= plan_.enemies) return {};
+    if (enemies() && came_ >= enemies()) return {};
     const auto spot = draw(list, eye);
     if (!spot) return {};
     const DrillSpot& s = plan_.spots[*spot];

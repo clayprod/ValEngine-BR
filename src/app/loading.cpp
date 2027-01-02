@@ -35,6 +35,7 @@ void App::loadingPicture(float done, float alpha) {
         DrillPlan plan;
         if (!options.drill.empty() && readPlayable(plan, options.drill)) what = plan.fullTitle();
         if (options.deathmatch) what = tr("Deathmatch");
+        if (options.retake) what = tr("Retake");
         what = upperCase(what);
     }
     const HudColor cream = MenuKit::cream(.95f * alpha), pale = HudColor{1, 1, 1, .75f * alpha}, faint = HudColor{1, 1, 1, .5f * alpha};

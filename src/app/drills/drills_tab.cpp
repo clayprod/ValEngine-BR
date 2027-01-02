@@ -24,7 +24,7 @@ void App::changeMatch(const DrillPlan* plan) {
         level.start.pos = plan->start + Vec3{0, 0, 1};
         level.startYaw = plan->yaw;
         const DrillKind kind = kindOf(plan->title, plan->defense);  // the ones that come with the game are called as in the menu
-        drillTitle = kind.group == DrillKind::Yours ? plan->fullTitle() : (plan->site.empty() ? "" : plan->site + " - ") + tr(groupName(kind.group)) + ": " + kind.label;
+        drillTitle = retake ? std::string(tr("Retake")) + (plan->defense ? tr(": defend") : tr(": attack")) : kind.group == DrillKind::Yours ? plan->fullTitle() : (plan->site.empty() ? "" : plan->site + " - ") + tr(groupName(kind.group)) + ": " + kind.label;
     } else if (deathmatch()) {
         level.drill = Deathmatch::place();  // where one starts is for each match to say
         drillTitle = tr("Deathmatch");
@@ -50,6 +50,7 @@ void App::playDrill(const std::filesystem::path& file) {
     if (!readPlayable(plan, file) || plan.map != textOf(level.name)) return;
     ontoFloor(plan, level.world());
     drillFile = file;
+    retake.reset();
     editor.reset();
     if (plan.defense) drill = std::make_unique<DefenseDrill>(plan, level.world(), ways.valid() ? ways.get() : nullptr);
     else drill = std::make_unique<AttackDrill>(plan, level.world(), ways.valid() ? ways.get() : nullptr);
@@ -73,6 +74,7 @@ void App::editDrill(const std::filesystem::path& file) {
     const float side = yaw, up = pitch;
     drillFile = editable;
     bots.pilot = nullptr;
+    retake.reset();
     drill.reset();
     editor = std::make_unique<DrillEditor>(plan, editable);
     editor->map = &level.map;
@@ -137,6 +139,7 @@ void App::leaveDrill() {
     bots.pilot = nullptr;
     editor.reset();
     drill.reset();
+    retake.reset();
     drillFile.clear();
     changeMatch(nullptr);
 }
@@ -260,6 +263,8 @@ const std::vector<SavedDrill>& App::drillsOf(const std::string& map) {
             if (item.plan.map == map) list.drills.push_back(item.summary());
         for (const Practice& item : holds())
             if (item.plan.map == map) list.drills.push_back(item.summary());
+        for (const Practice& item : waves())
+            if (item.plan.map == map) list.drills.push_back(item.summary());
         std::stable_sort(list.drills.begin(), list.drills.end(), [](const auto& a, const auto& b) {
             if (a.kind.goal != b.kind.goal) return a.kind.goal < b.kind.goal;
             if (a.site != b.site) return comesBefore(a.site, b.site);
@@ -287,7 +292,14 @@ void App::drillsPage() {
         if (drillNoticeShows()) kit.sideText(drillNotice);
         return planRows();
     }
-    if (drill && !deathmatch()) {
+    if (retake) {
+        if (kit.side(tr("LEAVE THE RETAKE"))) {
+            leaveDrill();
+            ui.menuOpen = false;
+            return;
+        }
+        kit.sideText(tr("Each round is in another place. Attackers that win go on attacking; defenders that win take their place."));
+    } else if (drill && !deathmatch()) {
         if (kit.side(practiceFor(drillFile) ? tr("EDIT A COPY") : tr("EDIT THIS DRILL"))) return editDrill(drillFile);
         if (kit.side(tr("COPY DRILL CODE"))) shareDrill(drillFile);
         if (kit.side(tr("LEAVE THE DRILL"))) {

@@ -19,6 +19,7 @@ void App::playDeathmatch() {
         return tellOfDrills(tr("The deathmatch of this map could not be read from your VALORANT."));
     }
     drillFile.clear();
+    retake.reset();
     editor.reset();
     bots.pilot = nullptr;
     drill = std::make_unique<Deathmatch>(std::move(starts), level.world(), ways.valid() ? ways.get() : nullptr, int(settings.deathmatchGoal));

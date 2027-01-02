@@ -134,6 +134,12 @@ int App::run(HINSTANCE instance) {
         playDeathmatch();
         startClock();
     }
+    if ((options.retake || test.retake) && takesDrills()) {
+        placeCamera();
+        if (test.retake) settings.botsEnabled = 1;
+        playRetake();
+        startClock();
+    }
     measures.openingMs = (now() - asked) * 1000;
     bool chineseInput = inChinese();
     while (!ui.quit) {
@@ -208,6 +214,8 @@ bool App::loadLevel() {
         if (!sign.init(renderer.dev(), level.sign->text, level.sign->center, level.sign->width, level.sign->relief, e) && test.on)
             std::ofstream(test.folder / L"sign.txt") << e;
     }
+    if (std::string e; !billboards.init(renderer.dev(), textOf(level.name), e) && test.on)
+        std::ofstream(test.folder / L"billboards.txt") << e;
     if (std::string e; !level.glass.empty() && !glass.init(renderer.dev(), level.glass, e) && test.on)
         std::ofstream(test.folder / L"glass.txt") << e;
     if (level.isBackdrop) openBackdrop();
@@ -391,7 +399,7 @@ bool App::frame() {
     if (Deathmatch* d = playing() ? deathmatch() : nullptr) {
         if (d->over()) restartDrill(), d->skipCountdown();
         else if (d->mayReturn()) returnToMatch();
-    } else if (playing() && (drill ? drill->over() : life <= 0 && test.dieAt <= 0 && time - diedAt > mode->respawnDelay())) respawn();
+    } else if (playing() && (drill ? drill->over() : life <= 0 && test.dieAt <= 0 && time - diedAt > mode->respawnDelay())) retake ? nextRetake() : respawn();
     alive = life > 0;
     // The menus change what is open during the frame; the decisions of this frame use what was open at its start.
     const bool isPlaying = playing();

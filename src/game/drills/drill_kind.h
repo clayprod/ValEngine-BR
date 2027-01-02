@@ -7,7 +7,7 @@ inline constexpr int kDrillGoals = 5;
 
 struct DrillKind {
     // In the order of the menu. Name: see groupName
-    enum Group { MostUsed, FullClear, OffAngles, RareCorners, OneArea, Entry, Clearing, MostHeld, Holding, Crossfires, Waves,
+    enum Group { Route, MostUsed, FullClear, OffAngles, RareCorners, OneArea, Entry, Clearing, MostHeld, Holding, Crossfires, Waves,
         Retakes, PostPlant, Community, AimWork, Duels, Yours };
     DrillGoal goal = DrillGoal::Own;
     Group group = Yours;

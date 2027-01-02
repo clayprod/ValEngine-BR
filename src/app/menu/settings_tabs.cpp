@@ -184,6 +184,7 @@ void App::videoPage() {
         if (kit.dropdown(name, k, names, hint)) v = float(1 << k);
     };
     level(tr("Anti-Aliasing"), settings.antiAliasing, {tr("None"), "MSAA 2x", "MSAA 4x", "MSAA 8x"}, tr("Smooths the jagged edges of the world, the bots and the weapons. Each level costs the graphics card more."));
+    kit.onOff(tr("Billboards"), settings.billboards, tr("The posters on the walls of the maps. They are above everybody and hide no one."));
     level(tr("Anisotropic Filtering"), settings.anisotropic, {"1x", "2x", "4x", "8x", "16x"}, tr("Keeps floors and walls sharp when seen at an angle, even far away."));
     kit.onOff(tr("VSync"), settings.vsync, tr("Locks presentation to your monitor refresh rate to eliminate tearing and smooth frame pacing."));
     kit.section(tr("LIMIT FPS"));

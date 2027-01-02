@@ -22,7 +22,9 @@
 #include "game/audio/ambience.h"
 #include "game/audio/surface_sounds.h"
 #include "game/bots/bot_renderer.h"
+#include "app/billboards.h"
 #include "game/deathmatch/deathmatch_view.h"
+#include "game/modes/retake.h"
 #include "game/drills/drill.h"
 #include "game/modes/arena.h"
 #include "game/modes/scoreboard.h"
@@ -295,13 +297,14 @@ private:
     void arenaRows();
     void skinTestRows();
     void restartMatch();
-    void go(const std::wstring& map, const std::filesystem::path& drill = {}, bool deathmatch = false);  // closes this place and opens another
+    void go(const std::wstring& map, const std::filesystem::path& drill = {}, bool deathmatch = false, bool retake = false);  // closes this place and opens another
 
     // menu/main_menu.cpp
     void playPage();
-    enum PlayPage { HomePage, MapsPage, DeathmatchPage, kPlayPages };  // the pages of Play, in the main menu
+    enum PlayPage { HomePage, MapsPage, DeathmatchPage, RetakePage, kPlayPages };  // the pages of Play, in the main menu
     void homePage();
     void homeDeathmatch();
+    void homeRetake();
     bool chooseMap();  // the list on the left; false: the one chosen is not here yet
     void mapPicture(const std::string& title, ImVec2 at, ImVec2 size);
     void practiceSession();
@@ -312,7 +315,7 @@ private:
     bool placeCard(const std::wstring& map, ImVec2 at, ImVec2 size, const std::string& title, const std::string& about, bool isChosen = false, bool isHere = true,
         const std::vector<const char*>* pictures = nullptr);  // pictures: of these maps, in the place of its own
     void mapsPage();
-    void mapDrills(const std::wstring& map, const std::string& title);
+    void mapDrills(const std::wstring& map, const std::string& title, bool retakes = false);
     void addMap(const std::wstring& map, ImVec2 at, ImVec2 size);
     bool updates(const std::wstring& map) const;
     enum class CardPress { None, Play, Share, Queue };
@@ -427,6 +430,11 @@ private:
     std::filesystem::path drillsFolder() const;
     void changeMatch(const DrillPlan* plan);
     void playDrill(const std::filesystem::path& file);
+    // retake_play.cpp
+    void playRetake();
+    std::wstring otherRetakeMap();  // one that is here, drawn
+    std::optional<std::pair<int, int>> roundScore() const;  // of the drill, or of the whole match in Retake
+    void nextRetake();  // another round, in another place and maybe on the other side
     void editDrill(const std::filesystem::path& file);
     void newDrill(bool defense);
     void leaveDrill();
@@ -485,6 +493,7 @@ private:
     Portals portals;
     MapUse mapUse;  // of the bots
     Sign sign;
+    Billboards billboards;
     Glass glass;
     RangeBackdrop rangeBackdrop;
     std::unique_ptr<RhythmStage> rhythm;  // only in the rhythm room
@@ -494,6 +503,9 @@ private:
     DrillPlan importedDrill;
     std::unique_ptr<DrillEditor> editor;  // instead of the drill, while it is being made
     std::filesystem::path drillShared;
+    std::unique_ptr<RetakeRounds> retake;  // null in anything else
+    std::wstring retakeMap;  // the next one, when this match is over
+    double retakeLeaves = 0;  // and when
     std::filesystem::path drillFile, drillToDelete;  // drillFile: the one open, made in the editor
     struct DrillList {
         std::vector<SavedDrill> drills;

@@ -31,7 +31,7 @@ struct Program {
     struct Next {
         std::wstring map;  // the name of its file, without the extension
         std::filesystem::path drill;  // one made in the editor, to play as soon as the map opens
-        bool deathmatch = false;  // or this
+        bool deathmatch = false, retake = false;  // or one of these
     };
     std::wstring map;  // the one chosen in the main menu
     DrillGoal goal = DrillGoal::PreAim;  // and which of its drills are seen

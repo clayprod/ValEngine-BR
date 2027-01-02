@@ -63,6 +63,7 @@ add_library(val_rules STATIC
   src/game/mods/mod_mesh.cpp
   src/game/mods/mod_script.cpp
   src/game/modes/narration.cpp
+  src/game/modes/retake.cpp
   src/game/player/footsteps.cpp
   src/game/player/movement.cpp
   src/game/rhythm/auto_map.cpp
@@ -159,6 +160,8 @@ add_executable(ValEngine WIN32
   src/app/combat.cpp
   src/app/crosshair_view.cpp
   src/app/deathmatch_play.cpp
+  src/app/billboards.cpp
+  src/app/retake_play.cpp
   src/app/drawing.cpp
   src/app/drills/drill_editor.cpp
   src/app/drills/drill_editor_view.cpp
@@ -226,10 +229,10 @@ target_compile_definitions(launcher PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN
 
 enable_testing()
 set(STATS_FILE "${CMAKE_SOURCE_DIR}/tests/weapon_stats.txt")
-foreach(name arena language abilities mods chat movement recoil bots crosshair shooting_error rhythm light attack_drill defense_drill deathmatch drill_code drill_kind spike narration walls ways scene sound valorant_config held_gun)
+foreach(name arena language abilities mods chat movement recoil bots crosshair shooting_error rhythm light attack_drill defense_drill deathmatch drill_code drill_kind retake spike narration walls ways scene sound valorant_config held_gun)
   add_executable(${name}_tests tests/${name}_tests.cpp)
   target_link_libraries(${name}_tests PRIVATE val_rules)
-  target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}" MODS_FOLDER="${CMAKE_SOURCE_DIR}/mods")
+  target_compile_definitions(${name}_tests PRIVATE STATS_FILE="${STATS_FILE}" MODS_FOLDER="${CMAKE_SOURCE_DIR}/mods" DRILLS_FOLDER="${CMAKE_SOURCE_DIR}/extras/drills")
   add_test(NAME ${name} COMMAND ${name}_tests)
   target_link_options(${name}_tests PRIVATE /STACK:8388608)  # they keep whole matches in main
 endforeach()

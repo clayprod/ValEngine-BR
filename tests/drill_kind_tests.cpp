@@ -15,6 +15,7 @@ static void goes(const char* title, bool defense, DrillGoal goal, DrillKind::Gro
 int main(int argc, char** argv) {
     using G = DrillGoal;
     using K = DrillKind;
+    goes("Route from A Lobby to A Site", false, G::PreAim, K::Route, "From A Lobby to A Site");
     goes("Common places from A Main", false, G::PreAim, K::MostUsed, "From A Main");
     goes("COMUNS pelo A Main", false, G::PreAim, K::MostUsed, "From A Main");
     goes("Pre-aim from B Boat House", false, G::PreAim, K::FullClear, "From B Boat House");

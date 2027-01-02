@@ -2,3 +2,9 @@
 MODS_EN RCDATA "../../docs/MODS.md"
 MOD_EXAMPLE RCDATA "../../mods/example/mod.txt"
 LUA_EXAMPLE RCDATA "../../mods/example/main.lua"
+// The posters of the billboards (billboards.cpp).
+AD_1 RCDATA "../../assets/ads/ad1.jpg"
+AD_2 RCDATA "../../assets/ads/ad2.jpg"
+AD_3 RCDATA "../../assets/ads/ad3.jpg"
+AD_4 RCDATA "../../assets/ads/ad4.jpg"
+AD_5 RCDATA "../../assets/ads/ad5.jpg"

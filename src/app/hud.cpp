@@ -201,7 +201,7 @@ void App::hudTop() {
                 if (const AgentBody* a = b.alive ? botRenderer.agents.at(b.agent) : nullptr) top.theirs.alive.push_back(a->file);
     }
     if (drill) {
-        if (const auto score = drill->score()) std::tie(top.mine.score, top.theirs.score) = *score;
+        if (const auto score = roundScore()) std::tie(top.mine.score, top.theirs.score) = *score;
         if (const auto left = drill->clock(); left && drill->wait() <= 0) top.clock = std::ceil(*left);
     }
     if (const Spike* s = spikeHere()) top.spike = s->state() == Spike::Planted && drill->wait() <= 0;

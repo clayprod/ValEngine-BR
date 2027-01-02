@@ -39,6 +39,8 @@ struct DrillPlan {
     int seconds = 60;  // 0: no limit; with a spike, it is the spike who says
     std::optional<SpikeSpot> spike;  // already planted: by the player, or by the bots in a defense
     int enemies = 5;  // of a defense with a spike: how many come in a round; 0: they never stop
+    int wave = 0;  // of a defense without a spike: so many come in a round, all around the same corner, and it ends when they are dead
+    bool quickDefuse = false;  // with the spike of the bots: one touch is enough once all of them are dead. Of Retake, and in no file
     bool still = false;  // of an attack with no spike: who waits at a mark never leaves it, only turns, aims and shoots
     int few = 60, many = 90;  // of each 100 places, how many have a bot in a round, the same in every part of the map
     std::vector<DrillSpot> spots;

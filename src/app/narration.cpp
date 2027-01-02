@@ -34,7 +34,7 @@ void App::narrate() {
     if (matchTime > kTooLate && !(drill && drill->remaining() >= 0)) waitsToStart = false;
     if (waitsToStart && narrator.ready()) {
         waitsToStart = false;
-        const auto score = drill ? drill->score() : std::nullopt;
+        const auto score = roundScore();
         toldWin = false;
         const Spike* s = spikeHere();
         narrator.say(sound, s ? narration.planted(s->ours()) : narration.start(false, score ? score->first - score->second : 0));

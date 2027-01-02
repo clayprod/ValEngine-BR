@@ -8,7 +8,7 @@ Aim, pre-aim, angle holding and rhythm training, with the feel, the weapons and 
 
 **[Download the installer](https://github.com/clayprod/ClaysValEngine/releases/latest/download/ClaysValEngine-Installer.exe)**
 
-<img src="assets/menu.jpg" width="900" alt="The main menu: Maps, Deathmatch, Arena, Rhythm and Skins Range">
+<img src="assets/menu.jpg" width="900" alt="The main menu: Maps, Retake, Deathmatch, Arena, Rhythm and Skins Range">
 
 </div>
 
@@ -32,6 +32,7 @@ It starts in English. Portuguese, Spanish, French and Chinese are in **General >
 | | |
 | --- | --- |
 | **Maps** | 13 maps, each with its drills beside it |
+| **Retake** | The spike is planted: take the site back against 5 bots, or keep it from them. First to 13 |
 | **Deathmatch** | You against 13 bots, each one for itself, on any map |
 | **Arena** | Bots from all sides, without end: they strafe, jump, crouch and come back |
 | **Rhythm** | Shoot the orbs of a song, scored as in osu!, with five levels for each song |
@@ -41,12 +42,13 @@ It starts in English. Portuguese, Spanish, French and Chinese are in **General >
 
 <img src="assets/drills.jpg" width="900" alt="The drills of a map, by what they train and by site">
 
-More than 700 drills, listed by what they train and then by site:
+More than 900 drills, listed by what they train and then by site:
 
-- **Pre-aim:** bots that stand still in the spots players use. *Most used spots* draws them by how often they are used, *Full clear* has all of
+- **Pre-aim:** bots that stand still in the spots players use, tight on the angle or out in the open, aiming at where you come out. *Whole route* takes
+  you from the entrance to the back of the site, with a bot for each angle. *Most used spots* draws them by how often they are used, *Full clear* has all of
   them, and *Off angles*, *Rare corners* and *One area* go deeper.
-- **Hold angles:** you hold an angle and enemies swing it from the side, one after the other, without end.
-- **Retake:** take the site back and defuse, or defend a planted spike.
+- **Hold angles:** you hold an angle and enemies swing it from the side, one after the other, without end. In *Waves*, six of them swing the same corner
+  close behind each other, tight and wide, and the round ends when they are down.
 - **Aim:** duels, microflicks, target switching and moving targets.
 - **Yours:** the ones you make in the editor, or import with the code of a friend.
 
@@ -54,6 +56,14 @@ Press **+** on any drill to add it to **My session**, which plays them one after
 the list you are looking at.
 
 To make your own, choose a map, press **Walk the map**, and open the editor from the Esc menu.
+
+### Retake
+
+The bomb site is drawn each round, and so is where everybody begins: attackers inside the site, and defenders on different ways into it. You begin on
+a side drawn at random. Attackers that win go on attacking, and defenders that win take their place. When every attacker is dead, one touch defuses the
+spike. The match goes to 13 rounds with two between the teams, and then the game goes to another map.
+
+To practice a single situation, each map also lists its retakes one by one.
 
 ### Rhythm
 
@@ -65,9 +75,10 @@ The weapon has the recoil and the spread of the game. To make every shot go to t
 ## What this version adds to the original
 
 - The menu above: one card for each mode, and the drills inside the maps
-- 470 drills on 13 maps, 156 angles to hold, and sessions with drills of any map
+- 559 drills on 13 maps, 156 angles to hold, each one also in waves, and sessions with drills of any map
 - Bots that stand still in pre-aim drills, and spots drawn by how often players use them
-- The Arena mode
+- The Retake mode and the Arena mode
+- Billboards on the walls of the maps, which can be turned off in **Video**
 - X-ray (H), MSAA and anisotropic filtering
 - osu! scoring and direct import of osu! beatmaps
 - An installer, and an **Update** button that follows this repository

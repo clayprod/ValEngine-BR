@@ -31,6 +31,7 @@ namespace {
         DrillKind::Group group;
     };
     constexpr Start kStarts[]{
+        {"route ", DrillGoal::PreAim, DrillKind::Route},
         {"common places", DrillGoal::PreAim, DrillKind::MostUsed}, {"comuns ", DrillGoal::PreAim, DrillKind::MostUsed},
         {"completo pre-aim", DrillGoal::PreAim, DrillKind::FullClear}, {"pre-aim from", DrillGoal::PreAim, DrillKind::FullClear},
         {"off angles", DrillGoal::PreAim, DrillKind::OffAngles},
@@ -87,6 +88,7 @@ DrillKind kindOf(const std::string& title, bool defense) {
 }
 
 DrillKind kindOfPractice(int group, const std::string& title) {
+    if (group == -2) return {DrillGoal::Hold, DrillKind::Waves, title};
     static constexpr std::pair<DrillGoal, DrillKind::Group> kinds[]{{DrillGoal::Aim, DrillKind::Duels}, {DrillGoal::PreAim, DrillKind::Entry},
         {DrillGoal::PreAim, DrillKind::Clearing}, {DrillGoal::Retake, DrillKind::PostPlant}, {DrillGoal::Hold, DrillKind::Holding},
         {DrillGoal::Hold, DrillKind::Crossfires}, {DrillGoal::Hold, DrillKind::Waves}, {DrillGoal::Retake, DrillKind::Retakes}};
@@ -95,7 +97,7 @@ DrillKind kindOfPractice(int group, const std::string& title) {
 }
 
 const char* groupName(DrillKind::Group group) {
-    static constexpr const char* names[]{trLater("MOST USED SPOTS"), trLater("FULL CLEAR"), trLater("OFF ANGLES"), trLater("RARE CORNERS"),
+    static constexpr const char* names[]{trLater("WHOLE ROUTE"), trLater("MOST USED SPOTS"), trLater("FULL CLEAR"), trLater("OFF ANGLES"), trLater("RARE CORNERS"),
         trLater("ONE AREA"), trLater("ENTRY"), trLater("CLEARING"), trLater("MOST HELD ANGLES"), trLater("HOLDING"),
         trLater("CROSSFIRES"), trLater("WAVES"), trLater("RETAKE"), trLater("POST-PLANT"), trLater("OTHER DRILLS"), trLater("AIM WORK"), trLater("1V1 DUELS"), trLater("YOUR DRILLS")};
     return names[group];

@@ -46,9 +46,25 @@ const std::vector<Practice>& holds() {
     return all;
 }
 
+const std::vector<Practice>& waves() {
+    static const std::vector<Practice> all = [] {
+        std::vector<Practice> list = holds();
+        for (Practice& p : list) {
+            p.group = -2;
+            p.file = p.plan.map + "_wave_" + std::to_string(p.variant) + ".preset";
+            p.plan.wave = 6;
+            p.plan.seconds = 60;
+            p.plan.atOnce = 3;
+            p.plan.gap = .6f;
+        }
+        return list;
+    }();
+    return all;
+}
+
 const Practice* practiceFor(const std::filesystem::path& file) {
     if (file.extension() == ".preset")
-        for (const auto* book : {&practices(), &holds()})
+        for (const auto* book : {&practices(), &holds(), &waves()})
             for (const auto& entry : *book)
                 if (file == entry.file) return &entry;
     return nullptr;

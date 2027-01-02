@@ -17,7 +17,8 @@ namespace {
     // One card for each, the first one bigger. A new mode is a line here. The pictures are read from the game.
     const std::vector<Place>& places() {
         static const std::vector<Place> all{
-            {L"", 1, trLater("MAPS"), trLater("Every map with its drills: pre-aim, holding angles, retakes and aim."), {"Ascent", "Triad", "Juliett", "Port", "Infinity"}},
+            {L"", 1, trLater("MAPS"), trLater("Every map with its drills: pre-aim, holding angles and aim."), {"Ascent", "Foxtrot", "Juliett", "Port", "Infinity"}},
+            {L"", 3, trLater("RETAKE"), trLater("Take the site back, or keep the spike. The sides change."), {"Triad"}},
             {L"", 2, trLater("DEATHMATCH"), trLater("You against 13 bots, on any map."), {"Bonsai"}},
             {L"Arena", 0, trLater("ARENA"), trLater("Bots from all sides, without end: they strafe, jump and crouch."), {"Jam"}},
             {L"Rhythm", 0, trLater("RHYTHM"), trLater("Shoot the orbs of a song."), {"Rhythm"}},
@@ -201,24 +202,32 @@ void App::mapsPage() {
 }
 
 // Under the picture of the map chosen: its drills by what they train, with a column for each site.
-void App::mapDrills(const std::wstring& map, const std::string& title) {
+void App::mapDrills(const std::wstring& map, const std::string& title, bool retakes) {
     HudArt& art = kit.art;
     const float wide = kit.width() - kSide - kStageX, right = kStageX + wide;
     constexpr float kButton = 230, kButtonTall = 46, kTabTall = 48, kBetween = 6;
     const float buttonY = kTopY + kPicture - 64;
-    if (kit.button(tr("WALK THE MAP"), {right - kButton - 20, buttonY}, {kButton, kButtonTall})) go(map);
-    kit.tip(tr("Alone, to explore it or to make a drill"));
-    const bool imports = kit.button(tr("IMPORT DRILL CODE"), {right - 2 * kButton - 30, buttonY}, {kButton, kButtonTall});
-
     std::array<std::vector<const SavedDrill*>, kDrillGoals> goals;
     for (const SavedDrill& d : drillsOf(textOf(map))) goals[size_t(d.kind.goal)].push_back(&d);
+    const DrillGoal shownGoal = retakes ? DrillGoal::Retake : program.goal;
+    if (retakes) {
+        if (kit.button(tr("PLAY RETAKE"), {right - kButton - 20, buttonY}, {kButton, kButtonTall}, MenuKit::Look::Green, !goals[size_t(DrillGoal::Retake)].empty())) go(map, {}, false, true);
+    } else {
+        if (kit.button(tr("WALK THE MAP"), {right - kButton - 20, buttonY}, {kButton, kButtonTall})) go(map);
+        kit.tip(tr("Alone, to explore it or to make a drill"));
+    }
+    const bool imports = !retakes && kit.button(tr("IMPORT DRILL CODE"), {right - 2 * kButton - 30, buttonY}, {kButton, kButtonTall});
 
     ImGui::PushID(title.c_str());
     float y = kTopY + kPicture + 14;
-    const float tab = (wide - kBetween * float(kDrillGoals - 1)) / float(kDrillGoals);
-    for (int k = 0; k < kDrillGoals; k++) {
+    // those of the retakes are in the page of that mode
+    constexpr int kTabs = kDrillGoals - 1;
+    const float tab = (wide - kBetween * float(kTabs - 1)) / float(kTabs);
+    if (retakes) y += kit.paragraph(HudArt::Regular, 11.5f, {kStageX, y + 4}, wide, tr("The spike is planted. Each round is in another place, and you begin on a side drawn at random: attackers that win go on attacking, and defenders that win take their place. 13 rounds win, two ahead, and then it goes to another map. Or play one of them again and again:"), MenuKit::cream(.8f)) - kTabTall + 8;
+    for (int k = 0, place = 0; !retakes && k < kDrillGoals; k++) {
         const DrillGoal goal = DrillGoal(k);
-        const ImVec2 p{kStageX + (tab + kBetween) * float(k), y}, s{tab, kTabTall};
+        if (goal == DrillGoal::Retake) continue;
+        const ImVec2 p{kStageX + (tab + kBetween) * float(place++), y}, s{tab, kTabTall};
         const bool open = program.goal == goal;
         if (kit.zone(goalName(goal), p, s, nullptr, HudArt::SubtabHover, HudArt::MenuClick)) program.goal = goal;
         static constexpr const char* kAbout[]{trLater("Go through the map and clear where they hide. The bots stand still."),
@@ -236,7 +245,7 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     }
     y += kTabTall + 14;
 
-    std::vector<const SavedDrill*>& lines = goals[size_t(program.goal)];
+    std::vector<const SavedDrill*>& lines = goals[size_t(shownGoal)];
     std::stable_sort(lines.begin(), lines.end(), [](const SavedDrill* a, const SavedDrill* b) {
         if (a->site != b->site) return comesBefore(a->site, b->site);
         return a->kind.group < b->kind.group;
@@ -247,7 +256,7 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
     constexpr float kRow = 40, kApart = 5, kHead = 38, kGroup = 26;
     const int columns = std::clamp(int(sites.size()), 3, 4);
     const float across = (wide - 12 - kGap * float(columns - 1)) / float(columns);
-    kit.beginArea(goalName(program.goal), {kStageX, y}, {wide, kListEnd - y});
+    kit.beginArea(goalName(shownGoal), {kStageX, y}, {wide, kListEnd - y});
     auto& queue = program.routine;
     const SavedDrill *plays = nullptr, *shares = nullptr, *queues = nullptr;
     std::vector<float> tall(size_t(columns), 0.f);
@@ -282,7 +291,7 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
         tall[c] = down;
     }
     if (lines.empty())
-        kit.paragraph(HudArt::Regular, 11.5f, {kStageX, kit.areaTop() + 4}, wide, program.goal == DrillGoal::Own ? tr("No drills here yet. Walk the map to make the first one.") : tr("This map has none of these yet."), MenuKit::cream(.65f));
+        kit.paragraph(HudArt::Regular, 11.5f, {kStageX, kit.areaTop() + 4}, wide, shownGoal == DrillGoal::Own ? tr("No drills here yet. Walk the map to make the first one.") : tr("This map has none of these yet."), MenuKit::cream(.65f));
     kit.endArea(*std::max_element(tall.begin(), tall.end()));
     ImGui::PopID();
     if (plays) go(map, plays->file);
@@ -299,9 +308,17 @@ void App::mapDrills(const std::wstring& map, const std::string& title) {
         for (const auto& [file, name, isHere] : mapCards) {
             if (textOf(file) != fresh->map) continue;
             program.map = file;
-            program.goal = kindOf(fresh->title, fresh->defense).goal;
+            const DrillGoal goal = kindOf(fresh->title, fresh->defense).goal;
+            if (goal == DrillGoal::Retake) subpage[MatchPage] = RetakePage;
+            else program.goal = goal;
         }
     }
+}
+
+void App::homeRetake() {
+    if (!chooseMap()) return;
+    const std::wstring map = program.map;
+    mapDrills(map, mapTitle(map), true);
 }
 
 void App::homeDeathmatch() {
@@ -344,11 +361,15 @@ void App::addMap(const std::wstring& map, ImVec2 at, ImVec2 size) {
 void App::homePage() {
     const auto& all = places();
     const float whole = kit.width() - 2 * kSide, tall = kBottom - kHomeY, big = (whole - kGap) * .48f;
-    const size_t rest = all.size() - 1, columns = rest > 4 ? 3 : 2, rows = (rest + columns - 1) / columns;
-    const ImVec2 each{(whole - big - kGap * float(columns)) / float(columns), (tall - kGap * float(rows - 1)) / float(rows)};
+    // the rows before the last one have one card less when they do not come out even
+    const size_t rest = all.size() - 1, rows = rest > 2 ? 2 : 1, above = rest / rows;
+    const float high = (tall - kGap * float(rows - 1)) / float(rows);
     for (size_t k = 0; k < all.size(); k++) {
         const Place& p = all[k];
-        const ImVec2 at = k ? ImVec2{kSide + big + kGap + (each.x + kGap) * float((k - 1) % columns), kHomeY + (each.y + kGap) * float((k - 1) / columns)} : ImVec2{kSide, kHomeY};
+        const bool under = k > above;
+        const size_t beside = under ? rest - above : above, column = under ? k - 1 - above : k - 1;
+        const ImVec2 each{(whole - big - kGap * float(beside)) / float(beside), high};
+        const ImVec2 at = k ? ImVec2{kSide + big + kGap + (each.x + kGap) * float(column), kHomeY + (under ? high + kGap : 0)} : ImVec2{kSide, kHomeY};
         if (!placeCard(p.map, at, k ? each : ImVec2{big, tall}, tr(p.title), tr(p.about), false, true, &p.pictures)) continue;
         if (p.map.empty()) subpage[MatchPage] = p.page;
         else go(p.map);
@@ -366,8 +387,9 @@ void App::playPage() {
     art.text(HudArt::Regular, 9, {kit.width() - kSide - art.measure(HudArt::Regular, 9, version).x, 1024}, version, MenuKit::cream(.5f));
     if (sub == HomePage) homePage();
     else {
-        art.text(HudArt::Title, 24, {kSide, kTopY - 54}, sub == MapsPage ? tr("MAPS") : tr("DEATHMATCH"), MenuKit::cream());
+        art.text(HudArt::Title, 24, {kSide, kTopY - 54}, sub == MapsPage ? tr("MAPS") : sub == RetakePage ? tr("RETAKE") : tr("DEATHMATCH"), MenuKit::cream());
         if (sub == MapsPage) mapsPage();
+        else if (sub == RetakePage) homeRetake();
         else homeDeathmatch();
         if (kit.back(tr("PLAY"))) sub = HomePage;
     }

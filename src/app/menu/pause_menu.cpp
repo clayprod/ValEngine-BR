@@ -100,10 +100,10 @@ void App::drawMenu() {
     kit.end();
 }
 
-void App::go(const std::wstring& map, const std::filesystem::path& toPlay, bool toDeathmatch) {
+void App::go(const std::wstring& map, const std::filesystem::path& toPlay, bool toDeathmatch, bool toRetake) {
     if (editor) editor->save();
     if (map != L"Menu") say(HudArt::MapEntered);  // it goes on while the place opens
-    program.next = Program::Next{map, toPlay, toDeathmatch};
+    program.next = Program::Next{map, toPlay, toDeathmatch, toRetake};
     ui.quit = true;
 }
 

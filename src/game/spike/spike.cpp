@@ -24,7 +24,7 @@ void Spike::step(float dt) {
     holder_ = asked_;
     asked_ = kNobody;
     if (holder_ != before) progress_ = half() ? kHalf : 0;
-    if (holder_ != kNobody) progress_ += dt;
+    if (holder_ != kNobody) progress_ = quick ? kDefuse : progress_ + dt;
     left_ = std::max(0.f, left_ - dt);
     if (progress_ >= kDefuse) {
         progress_ = kDefuse;

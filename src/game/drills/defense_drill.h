@@ -18,8 +18,8 @@ public:
     DefenseDrill(DrillPlan plan, const World& world, std::shared_ptr<const Ways> ways = {});
     static DrillPlace place(const DrillPlan& plan);
 
-    static constexpr float kDead = 1.9f, kShown = 2.4f, kExploded = 6.2f;  // seconds between the end and the next countdown
-    enum class End { None, Died, Defused, Exploded };  // only the first two without a spike
+    static constexpr float kDead = 1.9f, kShown = 2.4f, kExploded = 6.2f, kWave = 1.4f;  // seconds between the end and the next countdown
+    enum class End { None, Died, Defused, Exploded, Cleared, TimeOut };  // the last two: of a wave
     End end() const { return end_; }
     int gotIn() const { return gotIn_; }
     int bestStreak() const { return best_; }
@@ -36,9 +36,9 @@ public:
     std::vector<std::pair<const char*, std::string>> columns() const override;
     bool over() const override { return ended() && sinceEnd_ > shown(); }
     bool holds() const override { return wait_ > 0; }
-    std::optional<std::pair<int, int>> score() const override { return plan_.spike ? std::pair{wins_, losses_} : std::pair{kills_, deaths_}; }
-    std::optional<float> clock() const override { return spike_ ? std::optional(spike_->left()) : std::nullopt; }
-    int remaining() const override { return plan_.spike && plan_.enemies ? plan_.enemies - gone_ : -1; }
+    std::optional<std::pair<int, int>> score() const override { return plan_.spike || plan_.wave ? std::pair{wins_, losses_} : std::pair{kills_, deaths_}; }
+    std::optional<float> clock() const override { return spike_ ? std::optional(spike_->left()) : plan_.wave ? std::optional(left_) : std::nullopt; }
+    int remaining() const override { return enemies() ? std::max(0, enemies() - gone_) : -1; }
     News news() const override;
 
     void tick(float dt) override;
@@ -65,10 +65,11 @@ private:
         std::optional<SpikeRun> run;
     };
     void begin();
+    int enemies() const { return plan_.spike ? plan_.enemies : plan_.wave; }  // of a round; 0: they never stop
     void finish(End end);
     void gone();  // one enemy less
     bool ended() const { return end_ != End::None; }
-    float shown() const { return end_ == End::Died ? kDead : end_ != End::Exploded ? kShown : downAt_ < 0 ? kExploded : std::min(kExploded, downAt_ + kDead); }
+    float shown() const { return end_ == End::Died ? kDead : plan_.wave ? kWave : end_ != End::Exploded ? kShown : downAt_ < 0 ? kExploded : std::min(kExploded, downAt_ + kDead); }
     void react(Actor& a, const Bot& b, float dt);
     void hearDefuse();
     void goToSpike(Actor& a, const Bot& b, float dt);
@@ -88,6 +89,8 @@ private:
     std::optional<size_t> last_, along_;  // along_: comes right behind the last one
     Vec3 eye_;
     float gap_ = 0, sinceEnd_ = 0;  // gap_: seconds until the next one
+    float left_ = 0, fastest_ = 0;  // seconds: of a wave, until its time is over, and of the best one
+    size_t corner_ = 0;  // one of the spots: a wave comes only from around it
     float downAt_ = -1;  // when the explosion took the player, after the end
     End end_ = End::None;
     int came_ = 0, gone_ = 0, wins_ = 0, losses_ = 0;  // came_, gone_: enemies of this round

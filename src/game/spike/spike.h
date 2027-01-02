@@ -38,6 +38,7 @@ public:
 
     void hold(int who);  // on every step of whoever is defusing it; only the first one counts
     void step(float dt);
+    bool quick = false;  // the first touch defuses it
 
     State state() const { return state_; }
     float left() const { return left_; }  // seconds until it explodes

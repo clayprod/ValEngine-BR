@@ -31,6 +31,7 @@ void App::renderWorld(bool advance) {
     else if (level.hasMap) {
         points.beforeMap();
         scene.draw(renderer, view, light);
+        if (settings.billboards > 0) billboards.draw(renderer, view, light.exposure);
     }
     else if (rhythm) rhythm->draw(renderer, view, light.exposure);
     else {
