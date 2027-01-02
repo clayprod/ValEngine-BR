@@ -419,6 +419,9 @@ int main(int, char**) {
                 "assert(bots.spawn(5, 0, 0, {yaw = 90, health = 20}) == 9 and bots.spawn(-5, 0, 0) == nil) assert(bots.order(3, {go = {x = 1, y = 2, z = 3}, fire = false})) "
                 "assert(bots.bone('player', 'Head')[10] == -1 and bots.bone(7, 'Head') == nil) assert(weapon.stats('Vandal').automatic == true)");
         check(s->runs() && host.solids.size() == 1 && host.solids[1].size.z == 5 && host.solids[1].size.x == 50 && host.solids[1].place[14] == 30 && host.solids[1].stops == ModHost::Block::People, "a block, and a change in it " + s->error);
+        check(!run("world.block({place = place.at(0, 0, 0, 0, 0, 0, 1e6), width = 20000, depth = 20000, height = 20000})")->runs(), "no block larger than the map can hold");
+        check(run("world.block({place = place.at(0, 0, 0, 0, 0, 0, 2), width = 20000, depth = 20000, height = 20000}) world.block({x = 1e6, width = 20000})")->runs(), "   and a large one is fine");
+        host.solids.clear();
         check(host.shots.size() == 1 && host.shots[0].dir.y == 1 && host.shots[0].through && host.changed.at("automatic") == 0 && host.told && host.told->go && host.told->fire == ModHost::Order::Never, "a bullet, numbers and an order");
         check(!run("world.block({wide = 5})")->runs() && !run("weapon.set('Vandal', {taste = 1})")->runs() && !run("bots.order(3, {go = 5})")->runs(), "a name nobody knows is said");
         host.said.clear();

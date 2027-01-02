@@ -447,6 +447,11 @@ struct ModApi {
         b.place[13] = how.number("y", b.place[13], -kFar, kFar);
         b.place[14] = how.number("z", b.place[14], -kFar, kFar);
         b.size = {how.number("width", b.size.x, 1, kLarge), how.number("depth", b.size.y, 1, kLarge), how.number("height", b.size.z, 1, kLarge)};
+        for (int k = 0; k < 8; k++) {  // the place may also make it larger
+            const Vec3 c = transformPoint({(k & 1 ? .5f : -.5f) * b.size.x, (k & 2 ? .5f : -.5f) * b.size.y, k & 4 ? b.size.z : 0.f}, b.place);
+            for (const float v : {c.x, c.y, c.z})
+                if (!(std::abs(v) <= 2 * kFar)) luaL_error(l, "a block too large, or too far");
+        }
         b.glow = how.number("glow", b.glow, 0, 50);
         b.hidden = how.flag("hidden", b.hidden);
         if (const std::string c = how.text("color"); !c.empty()) b.color = lightOf(colorOf(l, c));
