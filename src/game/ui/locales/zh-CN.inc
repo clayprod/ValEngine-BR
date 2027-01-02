@@ -1044,3 +1044,6 @@
 {"The package could not be opened. Is there space on the disk?", "无法打开更新包。请检查磁盘空间是否充足。"},
 {"The update could not be written to the disk.", "无法将更新写入磁盘。"},
 {"The update could not be put in its place.", "无法安装更新。"},
+// the .env file with another name
+{"The file %s has to be called only .env", "文件 %s 的名称必须为 .env"},
+{"1.  In the View menu of File Explorer, turn on File name extensions. Then rename the file to .env", "1.  在文件资源管理器的“查看”菜单中启用“文件扩展名”，然后将该文件重命名为 .env"},
