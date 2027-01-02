@@ -387,6 +387,14 @@ int main(int, char**) {
     s = run("x = ");
     check(s->error.starts_with("main.lua:1:"), "what is badly written: " + s->error);
 
+    // every name docs/MODS.md gives for the keys of the game
+    for (const char* name : {"forward", "back", "left", "right", "jump", "crouch", "walk", "fire", "aim", "reload", "use", "inspect", "primary", "secondary", "melee", "last_weapon", "next_weapon", "previous_weapon", "ability1", "ability2", "signature", "ultimate"})
+        for (const char* what : {"down", "press", "stop"}) {
+            s = run("input." + std::string(what) + "('" + name + "')");
+            check(s->runs(), "input." + std::string(what) + " knows " + name + " " + s->error);
+        }
+    check(!run("input.down('nothing')")->runs(), "and refuses what is not one");
+
     // what is about to happen: changed, multiplied or refused
     {
         using Question = ModScript::Question;

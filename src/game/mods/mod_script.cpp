@@ -212,6 +212,14 @@ struct Named {
     }
 };
 
+const std::map<std::string, Action>& modActions() {
+    static const std::map<std::string, Action> names{{"forward", ActForward}, {"back", ActBack}, {"left", ActLeft}, {"right", ActRight}, {"jump", ActJump}, {"crouch", ActCrouch},
+        {"walk", ActWalk}, {"fire", ActFire}, {"aim", ActAim}, {"reload", ActReload}, {"use", ActUse}, {"inspect", ActInspect}, {"primary", ActPrimary},
+        {"secondary", ActSecondary}, {"melee", ActMelee}, {"last_weapon", ActLastWeapon}, {"next_weapon", ActNextWeapon}, {"previous_weapon", ActPreviousWeapon}, {"ability1", ActAbilityC}, {"ability2", ActAbilityQ},
+        {"signature", ActAbilityE}, {"ultimate", ActUltimate}};
+    return names;
+}
+
 struct ModApi {
     static ModScript& me(lua_State* l) { return **static_cast<ModScript**>(lua_getextraspace(l)); }
 
@@ -1244,8 +1252,7 @@ struct ModApi {
     static bool isDown(lua_State* l, const std::string& name) {
         ModScript& m = me(l);
         if (const auto k = m.keys_.find(name); k != m.keys_.end()) return k->second;
-        static constexpr const char* kActions[]{"forward", "back", "left", "right", "jump", "crouch", "walk", "fire", "aim", "reload", "use", "inspect", "primary", "secondary", "melee"};
-        if (std::none_of(std::begin(kActions), std::end(kActions), [&](const char* a) { return name == a; })) luaL_error(l, "there is no key called \"%s\" in mod.txt", name.c_str());
+        if (!modActions().contains(name)) luaL_error(l, "there is no key called \"%s\" in mod.txt", name.c_str());
         return m.host_.down(name);
     }
     static int down(lua_State* l) {
