@@ -134,6 +134,20 @@ int main() {
     two.reset(1);
     verifies("nobody inside another", float(two.drawn().size()), 1, 1);
 
+    // three marks in a row, each near the next: one place or two, by the order they are looked at
+    DrillPlan row = p;
+    row.spots = {p.spots[0], p.spots[0], p.spots[0]};
+    row.spots[1].pos.x -= 70;
+    row.spots[2].pos.x += 70;
+    row.few = row.many = 100;
+    size_t mostDrawn = 0;
+    for (unsigned seed = 1; seed <= 60; seed++) {
+        AttackDrill d(row, m, waysOf(row, m));
+        d.reset(seed);
+        mostDrawn = std::max(mostDrawn, d.drawn().size());
+    }
+    verifies("never more bots than there are to come", float(mostDrawn), 1, float(AttackDrill::place(row).bots.living));
+
     // three crowded corners: each of them gets its share in every round
     {
         DrillPlan crowd = p;
