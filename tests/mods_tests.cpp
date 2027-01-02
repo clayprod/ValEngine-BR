@@ -1,4 +1,5 @@
 // The mods: what mod.txt says, what the player chose, and that the code of a mod does what it should and cannot do anything else.
+#include "engine/core/safe_file.h"
 #include "game/mods/mod_mesh.h"
 #include "game/mods/mod_script.h"
 #include "game/settings/keys.h"
@@ -6,6 +7,10 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 
 namespace fs = std::filesystem;
 static int failures = 0;
@@ -172,6 +177,18 @@ int main(int, char**) {
     c.mods["one"].saved = {{"t", std::string("a\tb\\\nc")}, {"n", 1234567.25}, {"is", true}, {"", std::string()}};
     c.mods["two"];
     check(c.write(all / "mods.txt"), "the choices are written");
+    {
+        const HANDLE busy = CreateFileW((all / "mods.txt").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        ModChoices late;
+        check(!late.read(all / "mods.txt") && late.locked, "a file another program has is not taken for a missing one");
+        CloseHandle(busy);
+        const HANDLE leaving = CreateFileW((all / "mods.txt").c_str(), DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+        check(isLocked(all / "mods.txt"), "   nor one that is being renamed");
+        CloseHandle(leaving);
+        check(!late.write(all / "mods.txt"), "   nor written over");
+        check(!isLocked(all / "mods.txt") && !isLocked(all / "no such file.txt") && !isLocked(all / "no such folder/a.txt"), "   and a missing one is not locked");
+        check(!late.read(all / "no such file.txt") && !late.locked, "   nor are its choices");
+    }
     ModChoices back;
     check(back.read(all / "mods.txt") && back.author == "Me" && back.given == c.given && back.mods["one"].on && !back.mods["two"].on && back.mods["one"].saved == c.mods["one"].saved, "and read again");
     m = make("", "number n = How much | 2 | 1 | 3\nkey go = Go | T\n");
