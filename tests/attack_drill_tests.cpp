@@ -1,5 +1,6 @@
 #include "game/drills/attack_drill.h"
 #include "game/modes/ranks.h"
+#include "own_temp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -102,7 +103,7 @@ int main() {
     p.spots[2].opens = Vec3{1500, 900, 1};
     p.spots[2].way = OpenWay::Jump;
 
-    const auto file = std::filesystem::temp_directory_path() / "val_attack_drill_test.drill";
+    const auto file = ownTemp("val_attack_drill_test.drill");
     DrillPlan q;
     verifies("saved and read again", float(savePlan(p, file) && loadPlan(q, file)), 1, 1);
     std::filesystem::remove(file);

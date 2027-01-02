@@ -3,6 +3,7 @@
 #include "engine/core/data_versions.h"
 #include "update/install.h"
 #include "update/updater.h"
+#include "own_temp.h"
 #include <winsock2.h>
 #include <windows.h>
 #include <atomic>
@@ -157,7 +158,7 @@ static void rules() {
     check(readOffer(good) && readOffer(good)->whole.size == 20, "the offer is read");
     check(!readOffer("<html>not found</html>") && !readOffer(good.substr(0, good.size() - 9)) && !readOffer(std::string(good).replace(good.find("a.update"), 8, "../../ab")), "and refused when it is not whole");
 
-    const fs::path file = fs::temp_directory_path() / L"val_update_tests_sum";
+    const fs::path file = ownTemp("val_update_tests_sum");
     write(file, "abc");
     check(sha256Of(file) == std::string("ba7816bf8f01cfea414140de5dae2223") + "b00361a396177a9cb410ff61f20015ad", "SHA-256");
     fs::remove(file);

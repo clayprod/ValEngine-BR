@@ -2,6 +2,7 @@
 #include "game/rhythm/auto_map.h"
 #include "game/rhythm/rhythm_game.h"
 #include "game/rhythm/spectrum.h"
+#include "own_temp.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -82,7 +83,7 @@ static void testCut() {
     verifies("the end gives way to a start after it", m.start == 20 && m.end == 0);
     m.endAt(6);
     verifies("and the start to an end before it", m.start == 0 && m.end == 6);
-    const auto file = std::filesystem::temp_directory_path() / "val_rhythm_cut" / "song.beatmap";
+    const auto file = ownTemp("val_rhythm_cut") / "song.beatmap";
     m.startAt(2.5);
     Beatmap r;
     std::string e;
@@ -105,7 +106,7 @@ int main() {
     verifies("orbs stay in time order", m.orbs[0].time == 2 && m.orbs[3].time == 8);
     verifies("snap to half beats", std::fabs(m.snap(2.13) - 2.25) < 1e-9 && std::fabs(m.snap(2.12) - 2) < 1e-9);
 
-    const auto folder = std::filesystem::temp_directory_path() / "val_rhythm_tests";
+    const auto folder = ownTemp("val_rhythm_tests");
     const auto file = folder / "song.beatmap";
     Beatmap r;
     std::string e;
