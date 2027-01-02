@@ -1541,6 +1541,26 @@ struct ModApi {
     }
 };
 
+namespace {
+    // A function of the mod, on the stack, or false. Only inside call: an error, or the lack of memory, would end the game anywhere else.
+    bool handler(lua_State* l, const char* name) {
+        const int at = lua_gettop(l) + 1;
+        lua_pushglobaltable(l);
+        lua_pushstring(l, name);
+        bool is = lua_rawget(l, at) == LUA_TFUNCTION;
+        if (!is && lua_getmetatable(l, at)) {
+            // the mod may keep its globals somewhere else; or refuse the names it did not make, and then it only does not have this one
+            lua_pushcclosure(l, [](lua_State* in) { return lua_gettable(in, 1), 1; }, 0);
+            lua_pushvalue(l, at);
+            lua_pushstring(l, name);
+            is = lua_pcall(l, 2, 1, 0) == LUA_OK && lua_isfunction(l, -1);
+        }
+        if (is) lua_replace(l, at);
+        lua_settop(l, is ? at : at - 1);
+        return is;
+    }
+}
+
 ModScript::ModScript(ModFile f, ModHost& host, ModChoices& choices) : file(std::move(f)), error(file.error), host_(host), choices_(choices) {}
 
 // Its memory goes all at once, without closing Lua: that would run the code the mod left for the end.
@@ -1606,39 +1626,31 @@ bool ModScript::call(int values, int results) {
 
 void ModScript::event(const char* name, const std::vector<ModValue>& values, const Fields& table) {
     if (!running_) return;
-    if (lua_getglobal(l_, name) != LUA_TFUNCTION) {
-        lua_pop(l_, 1);
-        return;
-    }
     // what is made here counts in its memory too
-    struct Given { const std::vector<ModValue>* values; const Fields* table; } given{&values, &table};
+    struct Given { const char* name; const std::vector<ModValue>* values; const Fields* table; } given{name, &values, &table};
     lua_pushcclosure(l_, [](lua_State* l) {
-        const Given& g = *static_cast<const Given*>(lua_touserdata(l, 2));
-        lua_settop(l, 1);
+        const Given& g = *static_cast<const Given*>(lua_touserdata(l, 1));
+        if (!handler(l, g.name)) return 0;
         for (const ModValue& v : *g.values) push(l, v);
         if (!g.table->empty()) {
             lua_newtable(l);
             for (const auto& [n, v] : *g.table) set(l, n, v);
         }
-        lua_call(l, lua_gettop(l) - 1, 0);
+        lua_call(l, lua_gettop(l) - 2, 0);
         return 0;
     }, 0);
-    lua_insert(l_, -2);
     lua_pushlightuserdata(l_, &given);
-    call(2);
+    call(1);
 }
 
 bool ModScript::ask(const char* name, Question& q) {
     if (!running_) return true;
-    if (lua_getglobal(l_, name) != LUA_TFUNCTION) {
-        lua_pop(l_, 1);
-        return true;
-    }
-    struct Asked { Question* q; bool happens; } asked{&q, true};
+    struct Asked { const char* name; Question* q; bool happens; } asked{name, &q, true};
     lua_pushcclosure(l_, [](lua_State* l) {
-        Asked& a = *static_cast<Asked*>(lua_touserdata(l, 2));
+        Asked& a = *static_cast<Asked*>(lua_touserdata(l, 1));
         Question& w = *a.q;
-        lua_settop(l, 1);
+        if (!handler(l, a.name)) return 0;
+        lua_remove(l, 1);
         lua_newtable(l);
         for (const auto& [n, v] : w.table) set(l, n, v);
         if (w.many) {
@@ -1673,9 +1685,8 @@ bool ModScript::ask(const char* name, Question& q) {
         }
         return 0;
     }, 0);
-    lua_insert(l_, -2);
     lua_pushlightuserdata(l_, &asked);
-    return !call(2) || asked.happens;  // one that breaks here changes nothing
+    return !call(1) || asked.happens;  // one that breaks here changes nothing
 }
 
 void ModScript::update(float dt) {
