@@ -91,12 +91,19 @@ Command App::handsCommand() {
     slowly = c.walk = walks.step(valid[ActWalk], settings.toggleWalk > 0);
     c.crouch = crouches.step(valid[ActCrouch], settings.toggleCrouch > 0);
     if (clicked[ActJump] && alive) jumpRequested = true;
-    if (hasWeapons && !request.reading && alive && defuse.since < 0 && !(usesAbilities() && abilities->blocksWeapons())) {
+    if (hasWeapons && alive && defuse.since < 0 && !(usesAbilities() && abilities->blocksWeapons())) {
+        const auto equip = [&](int slot) {
+            const std::string& name = loadout[size_t(slot)];
+            if (name.empty() || (request.reading && !isCurrent(weaponFile(name)))) return;
+            const std::string& color = skinInUse[name];
+            const Skin* skin = color.empty() ? nullptr : findSkin(name, color);
+            use(name, !request.reading || (skin && isCurrent(skinFile(dataFolder, *skin), "TRAt")) ? color : "");
+        };
         const int turn = int(clicked[ActNextWeapon]) - int(clicked[ActPreviousWeapon]), wanted = turn
             ? slotAfter(hand, turn, settings.cycleWraps > 0, {!loadout[0].empty(), !loadout[1].empty(), true}) : -1;
         for (int q = 0; q < 2; q++)
             if ((clicked[size_t(ActPrimary + q)] || wanted == q) && hand != q) {
-                use(loadout[size_t(q)], skinInUse[loadout[size_t(q)]]);
+                equip(q);
                 break;
             }
         if (clicked[ActMelee] || wanted == 2) hand = 2;
@@ -104,7 +111,7 @@ Command App::handsCommand() {
             // with an ability in the hands, the last weapon is the one that was there before it
             const int last = usesAbilities() && abilityTook ? abilityHand : lastHand;
             if (last == 2) hand = 2;
-            else if (last != hand && !loadout[size_t(last)].empty()) use(loadout[size_t(last)], skinInUse[loadout[size_t(last)]]);
+            else if (last != hand && !loadout[size_t(last)].empty()) equip(last);
         }
     }
     return c;
