@@ -115,7 +115,7 @@ int main() {
     // the draw
     std::map<size_t, int> times, seen;
     for (unsigned seed = 1; seed <= 200; seed++) {
-        AttackDrill d(p, m);
+        AttackDrill d(p, m, waysOf(p, m));
         d.reset(seed);
         times[d.drawn().size()]++;
         for (size_t i : d.drawn()) seen[i]++;
@@ -124,13 +124,13 @@ int main() {
     verifies("   and not always the same number", float(std::min({times[2], times[3], times[4]})), 30, 100);
     DrillPlan full = p;
     full.few = full.many = 100;
-    AttackDrill whole(full, m);
+    AttackDrill whole(full, m, waysOf(full, m));
     whole.reset(1);
     verifies("all of the places when told to", float(whole.drawn().size()), 8, 8);
     verifies("every place comes up", float(seen.size()), 8, 8);
     DrillPlan twins = p;
     twins.spots = {p.spots[0], p.spots[0]};
-    AttackDrill two(twins, m);
+    AttackDrill two(twins, m, waysOf(twins, m));
     two.reset(1);
     verifies("nobody inside another", float(two.drawn().size()), 1, 1);
 
@@ -163,7 +163,7 @@ int main() {
         int fewest = 99, fullest = 0;
         std::map<size_t, int> came;
         for (unsigned seed = 1; seed <= 500; seed++) {
-            AttackDrill d(crowd, m);
+            AttackDrill d(crowd, m, waysOf(crowd, m));
             d.reset(seed);
             int each[3]{};
             for (size_t i : d.drawn()) each[i / 10]++, came[i]++;
