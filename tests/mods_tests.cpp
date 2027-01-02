@@ -352,6 +352,23 @@ int main(int, char**) {
     for (const char* bad : {"", "v 1 2\n", "f 1 2 3\n", "v 0 0 0\nf 1 1\n", "v 0 0 0\nf 1 1 9\n", "mtllib ../secret.txt\n", "v nan 0 0\n", "v 0 0 0\nf -9 1 1\n", "v 0 0 0\nf 99999999999999999999 1 1\n"})
         check(!model(bad, mesh, why) && !why.empty(), std::string("a broken .obj: ") + why);
 
+    // a mod that refuses the globals it did not make, as many do to find typing mistakes
+    s = run("setmetatable(_G, {__index = function(_, n) error('no global ' .. n) end}) function on_update() print('up') end");
+    ModScript::Question nobody{{{"damage", 1.}}};
+    s->event("on_kill");
+    check(s->runs() && s->ask("on_damage", nobody), "strict globals: what it does not have is not asked for " + s->error);
+    s->update(.1f);
+    check(s->runs() && s->log.size() == 1 && s->log[0] == "up", "   and what it has still runs " + s->error);
+    s = run("setmetatable(_G, {__index = function() while true do end end})");
+    s->event("on_kill");
+    check(!s->runs(), "   and a name that is looked for without end stops the mod");
+    for (const char* kept : {"local all = {} setmetatable(_G, {__index = all, __newindex = function(_, k, v) all[k] = v end}) function on_update() print('kept') end",
+             "local lib = {on_update = function() print('kept') end} setmetatable(_G, {__index = function(_, n) return lib[n] end})"}) {
+        s = run(kept);
+        s->update(.1f);
+        check(s->runs() && s->log.size() == 1 && s->log[0] == "kept", "   and the events of one that keeps its globals apart still come " + s->error);
+    }
+
     // what it cannot do
     s = run("local r = {} for _, n in ipairs({'io', 'os', 'package', 'require', 'debug', 'dofile', 'loadfile', 'load', 'loadstring', 'collectgarbage', 'warn'}) do if _G[n] ~= nil then r[#r + 1] = n end end print(#r, string.dump)");
     check(!s->log.empty() && s->log[0] == "0  nil", "no files, no programs, no compiled code");
