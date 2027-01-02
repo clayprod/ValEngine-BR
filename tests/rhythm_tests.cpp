@@ -3,6 +3,7 @@
 #include "game/rhythm/rhythm_game.h"
 #include "game/rhythm/spectrum.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -121,6 +122,18 @@ int main() {
         writes((std::string("VALBEAT1\nvideo ") + away + "\n").c_str());
         verifies("a video of another computer is only looked for beside the beatmap", loadBeatmap(file, r, e) && r.video == folder / "clip.mp4");
     }
+    {
+        std::ofstream out(file, std::ios::binary);
+        out << "VALBEAT1\n";
+        for (int i = 50000; i > 0; i--) out << "tap " << i / 2 << (i % 2 ? " 0.25" : " 0.75") << " 0.5\n";  // two at each time
+    }
+    const auto from = std::chrono::steady_clock::now();
+    const bool read = loadBeatmap(file, r, e);
+    const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+    std::printf("     50000 orbs in %.2f s\n", took);
+    verifies("a long file opens at once", read && r.orbs.size() == 50000 && took < 2);
+    verifies("   in time order, and the ones together as they were", std::is_sorted(r.orbs.begin(), r.orbs.end(), [](const Orb& a, const Orb& b) { return a.time < b.time; })
+        && r.orbs[1].time == 1 && r.orbs[1].x == .25f && r.orbs[2].x == .75f && r.orbs[1].id != r.orbs[2].id);
     std::filesystem::remove_all(folder);
     verifies("refuses another file", !loadBeatmap(file, r, e) && !e.empty());
 
