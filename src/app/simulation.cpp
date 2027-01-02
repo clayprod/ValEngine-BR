@@ -20,19 +20,19 @@ void App::holdCursor() {
     }
 }
 
-// Each question goes to Windows, so only what some action uses is asked, unless any key may be the one.
+// Each question goes to Windows, so only what some action uses is asked, unless any key may be the one: a mod may ask for all of them.
 void App::lookAtKeys() {
     pressed = {};
     if ((test.on && !pollsMouse()) || !ui.focused) return;
     const auto look = [&](int q) { pressed[size_t(q)] = (GetAsyncKeyState(q) & 0x8000) != 0; };
-    if (editor || ui.captureAction >= 0 || test.pollsAsBefore) {
+    if (editor || ui.captureAction >= 0 || !mods.live.empty() || test.pollsAsBefore) {
         for (int q = 1; q < 255; q++) look(q);
         return;
     }
     for (const auto& keys : settings.keys.t)
         for (const int q : keys)
             if (q > 0 && q < 255) look(q);
-    look(VK_F6);  // drillKeys
+    for (const int q : {VK_F6, VK_LBUTTON, VK_RBUTTON}) look(q);  // drillKeys, and the rest after choosing a key
 }
 
 void App::readKeys() {
