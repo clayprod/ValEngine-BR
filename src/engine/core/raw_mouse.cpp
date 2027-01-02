@@ -66,15 +66,19 @@ void RawMouse::pump(bool buffered) {
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) dispatch(m);
         return;
     }
-    // First all the readings that are waiting, together. Then every message, of any kind, as without the buffer: asking Windows only for some
-    // of them would leave the others in the queue, and a window with messages that nobody takes is one that does not respond. The few
-    // readings that came meanwhile arrive as messages, and read takes them: each one is always in only one of the two places.
-    drain();
+    // First all the readings that are waiting, together. Then every message but them: a fast mouse brings another one while the last is being
+    // taken, and one by one the frame would wait for it to stop. Those that came meanwhile stay for the next frame, where drain takes them.
+    const bool taken = drain();
+    // The ones below WM_INPUT are few and of the window; all of the keys, the writing and the mouse are above it, and keep their order.
+    const auto next = [&] {
+        return taken ? PeekMessageW(&m, nullptr, 0, WM_INPUT - 1, PM_REMOVE) || PeekMessageW(&m, nullptr, WM_INPUT + 1, UINT(-1), PM_REMOVE)
+            : PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE);
+    };
     // Windows also sends the cursor moving, which only matters to the menus: of several in a row the last one is enough, always before the
     // click that comes after it.
     MSG moved{};
     const auto start = std::chrono::steady_clock::now();
-    while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+    while (next()) {
         if (m.message == WM_MOUSEMOVE || m.message == WM_NCMOUSEMOVE) {
             moved = m;
             if (std::chrono::steady_clock::now() - start > kLongest) break;  // they come faster than they are taken: the rest is for the next frame
