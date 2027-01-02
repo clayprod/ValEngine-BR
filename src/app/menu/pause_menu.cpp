@@ -104,6 +104,7 @@ void App::go(const std::wstring& map, const std::filesystem::path& toPlay, bool 
     if (editor) editor->save();
     if (map != L"Menu") say(HudArt::MapEntered);  // it goes on while the place opens
     program.next = Program::Next{map, toPlay, toDeathmatch, toRetake};
+    program.servers.rest();
     ui.quit = true;
 }
 
@@ -121,8 +122,12 @@ void App::restartMatch() {
 void App::matchSide() {
     const std::string title = upperCase(drill || editor ? drillTitle : levelTitle());
     kit.sideTitle(editor ? tr("EDITING") : tr("PLAYING"), title);
-    if (!editor && takesDrills()) practiceSession();
-    if (!editor && kit.side(tr("RESTART"))) restartMatch();
+    if (online()) {
+        kit.sideText(tr("The match goes on while this menu is open."));
+        if (kit.side(tr("LEAVE THE SERVER"))) leaveServer("");
+    }
+    if (!editor && !online() && takesDrills()) practiceSession();
+    if (!editor && !online() && kit.side(tr("RESTART"))) restartMatch();
     if (!options.preview && kit.side(tr("CHANGE MODE"))) go(L"Menu");
     if (kit.side(tr("QUIT GAME"))) kit.ask("quit");
     if (!options.preview) updateButton(true);
@@ -132,7 +137,7 @@ void App::matchSide() {
 
 void App::matchPage() {
     matchSide();
-    if (!hasWeapons) return;
+    if (!hasWeapons || online()) return;
     const char* own = rhythm ? tr("SONGS") : editor ? tr("DRILL") : takesDrills() ? tr("ATTACK") : level.isSkinsRange || level.isArena ? tr("BOTS") : nullptr;
     std::vector<const char*> names;
     if (own) names.push_back(own);

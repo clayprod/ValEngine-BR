@@ -20,6 +20,7 @@ namespace {
             {L"", 1, trLater("MAPS"), trLater("Every map with its drills: pre-aim, holding angles and aim."), {"Ascent", "Foxtrot", "Juliett", "Port", "Infinity"}},
             {L"", 3, trLater("RETAKE"), trLater("Take the site back, or keep the spike. The sides change."), {"Triad"}},
             {L"", 2, trLater("DEATHMATCH"), trLater("You against 13 bots, on any map."), {"Bonsai"}},
+            {L"", 4, trLater("ONLINE"), trLater("Servers with other people, and bots in the empty places."), {"Foxtrot"}},
             {L"Arena", 0, trLater("ARENA"), trLater("Bots from all sides, without end: they strafe, jump and crouch."), {"Jam"}},
             {L"Rhythm", 0, trLater("RHYTHM"), trLater("Shoot the orbs of a song."), {"Rhythm"}},
             {L"Skins", 0, trLater("SKINS RANGE"), trLater("Five still targets, to try weapons and skins."), {"Skins"}}};
@@ -385,11 +386,13 @@ void App::playPage() {
     updateButton(false);
     const std::string version = "ClaysValEngine " + options.version;
     art.text(HudArt::Regular, 9, {kit.width() - kSide - art.measure(HudArt::Regular, 9, version).x, 1024}, version, MenuKit::cream(.5f));
+    if (sub != ServersPage) program.servers.rest();
     if (sub == HomePage) homePage();
     else {
-        art.text(HudArt::Title, 24, {kSide, kTopY - 54}, sub == MapsPage ? tr("MAPS") : sub == RetakePage ? tr("RETAKE") : tr("DEATHMATCH"), MenuKit::cream());
+        art.text(HudArt::Title, 24, {kSide, kTopY - 54}, sub == MapsPage ? tr("MAPS") : sub == RetakePage ? tr("RETAKE") : sub == ServersPage ? tr("SERVERS") : tr("DEATHMATCH"), MenuKit::cream());
         if (sub == MapsPage) mapsPage();
         else if (sub == RetakePage) homeRetake();
+        else if (sub == ServersPage) homeServers();
         else homeDeathmatch();
         if (kit.back(tr("PLAY"))) sub = HomePage;
     }

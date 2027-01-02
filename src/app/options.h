@@ -82,6 +82,7 @@ struct TestOptions {
     bool songVideo = false;
     int retake = 0;  // 1: begins defending; 2: attacking
     int deathmatch = 0, deathmatchRank = -1;  // kills that win it; 0: none. Rank of the bots, from 0
+    std::string online;  // VAL_ONLINE: the address of a server to play in
     std::string drill;  // one made in the editor: the name of its file; with editor, opens it there
     std::string clipboard;  // what was copied before; the one of the computer is never touched
     bool setup = false;  // reads what is missing before the map, as outside the tests

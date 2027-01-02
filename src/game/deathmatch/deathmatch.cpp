@@ -118,6 +118,7 @@ Deathmatch::Stand Deathmatch::choose(int who, const Vec3* fell) {
 std::vector<int> Deathmatch::standings() const {
     std::vector<int> r(kFighters);
     std::iota(r.begin(), r.end(), 0);
+    std::erase_if(r, [&](int who) { return !plays(who); });
     std::stable_sort(r.begin(), r.end(), [&](int a, int b) {
         const Fighter &x = fighter(a), &y = fighter(b);
         return x.kills != y.kills ? x.kills > y.kills : x.since < y.since;  // who got there first

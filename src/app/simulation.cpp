@@ -44,7 +44,7 @@ void App::readKeys() {
         if (test.mouse) mouseX = std::exchange(test.mouse, 0);
         if (test.mouseDown) mouseY = std::exchange(test.mouseDown, 0);
     }
-    const bool typing = ui.shopOpen && ImGui::GetIO().WantTextInput;
+    const bool typing = ui.writing || (ui.shopOpen && ImGui::GetIO().WantTextInput);
     const bool isOpen = ui.shopOpen || ui.menuOpen;
     if (isOpen && !windowWasOpen) {
         ImGui::GetIO().ClearInputKeys();
@@ -74,7 +74,7 @@ void App::readKeys() {
     }
     wasValid = valid;
     if (clicked[ActChat] && chatShows()) chatOpen = !chatOpen;
-    if (clicked[ActXray] && !rhythm) {
+    if (clicked[ActXray] && !rhythm && !online()) {
         settings.xray = settings.xray > 0 ? 0.f : 1.f;
         chat.say(ChatLog::Channel::System, settings.xray > 0 ? tr("X-Ray on") : tr("X-Ray off"), time);
     }
@@ -104,7 +104,7 @@ void App::captureKey() {
 
 Command App::handsCommand() {
     Command c;
-    const float g = ui.shopOpen ? 0.f : degreesPerCount(settings.sens, 1 + ((weapon.hasScope() ? settings.scopeSens : settings.adsSens) - 1)
+    const float g = ui.shopOpen || ui.menuOpen ? 0.f : degreesPerCount(settings.sens, 1 + ((weapon.hasScope() ? settings.scopeSens : settings.adsSens) - 1)
         * weapon.aiming(), weapon.zoom()) * .0174532925f;
     yaw = std::remainder(yaw + mouseX * g, 6.28318531f);
     pitch = std::clamp(pitch - mouseY * g, -1.553f, 1.553f);
@@ -118,7 +118,7 @@ Command App::handsCommand() {
         const int turn = int(clicked[ActNextWeapon]) - int(clicked[ActPreviousWeapon]), wanted = turn
             ? slotAfter(hand, turn, settings.cycleWraps > 0, {!loadout[0].empty(), !loadout[1].empty(), true}) : -1;
         for (int q = 0; q < 2; q++)
-            if ((clicked[size_t(ActPrimary + q)] || wanted == q) && hand != q) {
+            if ((clicked[size_t(ActPrimary + q)] || wanted == q) && hand != q && mayHold(size_t(q))) {
                 use(loadout[size_t(q)], skinInUse[loadout[size_t(q)]]);
                 break;
             }
@@ -127,7 +127,7 @@ Command App::handsCommand() {
             // with an ability in the hands, the last weapon is the one that was there before it
             const int last = usesAbilities() && abilityTook ? abilityHand : lastHand;
             if (last == 2) hand = 2;
-            else if (last != hand && !loadout[size_t(last)].empty()) use(loadout[size_t(last)], skinInUse[loadout[size_t(last)]]);
+            else if (last != hand && !loadout[size_t(last)].empty() && mayHold(size_t(last))) use(loadout[size_t(last)], skinInUse[loadout[size_t(last)]]);
         }
     }
     return c;
@@ -181,6 +181,12 @@ void App::simulate() {
     else if (hand == 2) mov.weaponFactor = knife.ready() ? knife.speed() : 1;
     else if (weapon.ready())
         mov.weaponFactor = weapon.speed();
+    if (online()) {
+        stepOnline(c, mov);
+        lookAhead(c, mov);
+        shown.pos = shown.pos + online()->slip;
+        return;
+    }
     const double before = now();
     const World& world = level.world();
     int steps = 0;

@@ -4,6 +4,7 @@
 #include "game/deathmatch/deathmatch.h"
 #include "game/weapons/recoil.h"
 #include <deque>
+#include <random>
 
 // What one person did in one step. Nothing in it is a fact: where they are and who they hit is found here.
 struct RoomInput {
@@ -11,7 +12,7 @@ struct RoomInput {
     uint32_t sawTick = 0;  // the step of the others that was on the screen
     uint8_t life = 0;  // the one these keys are of: what comes late is not of the next one
     float forward = 0, side = 0, yaw = 0, pitch = 0;
-    bool jump = false, crouch = false, walk = false, fire = false, aim = false, reload = false;
+    bool jump = false, crouch = false, walk = false, fire = false, aim = false, reload = false, knife = false;
     int buys = -1;  // a BotGun for the next life, or for this one before the first shot
 };
 
@@ -54,6 +55,8 @@ public:
     int people() const;
     static bool clean(RoomInput& input);  // false: numbers no keys or mouse can make
 
+    static float paceOf(const RoomInput& i, const WeaponStats& w);  // how fast one walks with it
+    static unsigned swayOf(uint8_t life, BotGun gun) { return 7919u * life + unsigned(gun) + 1; }  // both sides know which way the recoil goes; only the server, where each bullet does
     bool person(size_t which) const override { return which < seats_.size() && seats_[which].who.here; }
     void tick(float dt) override { match_.tick(dt); }
     std::optional<Vec3> appear(size_t which, const std::vector<Bot>& list, const Vec3& eye) override;
@@ -90,4 +93,5 @@ private:
     MovementSettings mov_;
     uint32_t tick_ = 0;
     unsigned seed_;
+    std::mt19937 secret_{std::random_device{}()};
 };

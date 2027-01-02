@@ -257,6 +257,7 @@ void Host::snapshot(Guest& g, double now, bool lines) {
     s.wait = room_->match().wait();
     s.left = room_->match().clock().value_or(0);
     s.ended = room_->match().ended();
+    s.goal = uint8_t(std::min(room_->match().goal(), 255));
     s.alive = me.alive;
     s.safe = me.safe > 0;
     s.life = p.life;
@@ -272,6 +273,8 @@ void Host::snapshot(Guest& g, double now, bool lines) {
     }
     for (const auto& [step, shot] : shots_)
         if (shot.who != g.place && s.shots.size() < 12) s.shots.push_back(shot);
+    for (const Deathmatch::Pack& q : room_->match().packs())
+        if (s.packs.size() < 16) s.packs.push_back({uint16_t(q.id), q.at, q.left});
     if (lines)
         for (size_t i = 0; i < bots.list.size(); i++) {
             const auto& f = room_->match().fighter(int(i) + 1);

@@ -111,6 +111,7 @@ namespace {
         t.songVideo = isOn("VAL_SONG_VIDEO");
         t.editor = isOn("VAL_EDITOR");
         t.drill = env("VAL_DRILL");
+        t.online = env("VAL_ONLINE");
         t.retake = int(number("VAL_RETAKE"));
         sscanf_s(env("VAL_DEATHMATCH").c_str(), "%d %d", &t.deathmatch, &t.deathmatchRank);
         t.clipboard = env("VAL_CLIPBOARD");

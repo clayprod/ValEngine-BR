@@ -39,7 +39,7 @@ void App::renderWorld(bool advance) {
         sign.draw(renderer, view, light.exposure, float(time));
     }
     botRenderer.highlight.on = settings.outline > 0;
-    botRenderer.xray = settings.xray > 0;
+    botRenderer.xray = settings.xray > 0 && !online();
     botRenderer.highlight.color = int(settings.outlineColor);
     const Vec3& sun = level.map.sun;
     // the built-in rooms reflect what the weapons do

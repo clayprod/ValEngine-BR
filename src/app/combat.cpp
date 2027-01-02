@@ -64,8 +64,8 @@ void App::restartBots() {
         bots.agents = botRenderer.agents.bodies();
     }
     minimap.forget();
-    if (drill) drill->reset(test.on ? 7u : std::random_device{}());
-    if (deathmatch()) standUp();
+    if (drill && !online()) drill->reset(test.on ? 7u : std::random_device{}());
+    if (deathmatch() && !online()) standUp();
 }
 
 // Its own key: everything from the start, with the 3, 2, 1.
@@ -209,7 +209,7 @@ void App::playerShot(std::vector<Bullet>& bullets, const Damage& common, bool is
     damage.regions[1] *= mods.rules[RuleHeadshot];
     if (!mods.extra) mods.cause = weapon.name();
     if (rhythm) return rhythmShot(bullets);
-    if (!botsActive() || (drill && drill->wait() > 0)) {
+    if (online() || !botsActive() || (drill && drill->wait() > 0)) {  // who was hit, the server says
         tellShot(bullets);
         return hitParts(bullets, damage);
     }
@@ -251,7 +251,7 @@ void App::knifeSwing(const KnifeSwing& common, int which) {
     g.backstab *= mods.rules[RuleDamage];
     mods.cause = kKnife;
     Vec3 where;
-    const Hit c = botsActive() ? bots.strike(knifeEye, knifeDir, g, level.world(), where, drawAlpha) : Hit{};
+    const Hit c = botsActive() && !online() ? bots.strike(knifeEye, knifeDir, g, level.world(), where, drawAlpha) : Hit{};
     if (!c.found) {
         const RayHit i = level.world().raycast(knifeEye, knifeEye + knifeDir * g.range);
         if (i.found) {

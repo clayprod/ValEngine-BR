@@ -56,6 +56,8 @@ add_library(val_rules STATIC
   src/game/online/room.cpp
   src/net/guest.cpp
   src/net/host.cpp
+  src/net/online_match.cpp
+  src/net/server_list.cpp
   src/net/sha256.cpp
   src/net/socket.cpp
   src/net/stage.cpp
@@ -172,6 +174,7 @@ add_executable(ValEngine WIN32
   src/app/combat.cpp
   src/app/crosshair_view.cpp
   src/app/deathmatch_play.cpp
+  src/app/online_play.cpp
   src/app/billboards.cpp
   src/app/minimap.cpp
   src/app/retake_play.cpp

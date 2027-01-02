@@ -128,7 +128,7 @@ public:
     void drawCards(const std::vector<Card>& cards, int goal, double clock);  // the best first
     void drawAnnouncement(const Announcement& a);
     void drawStreak(const Streak& s);
-    void drawChat(const ChatLog& chat, bool open, bool popups, const std::string& hint);  // popups: what comes while closed; hint: in the bar
+    void drawChat(const ChatLog& chat, bool open, bool popups, const std::string& hint, const std::string* writing = nullptr);  // popups: what comes while closed; hint: in the bar
     void scrollChat(float notches);  // up, to what is older
     void drawVersion(const std::string& version);  // in the corner; it can be empty
     void drawOutcome(const Outcome& outcome);

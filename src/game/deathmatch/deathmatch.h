@@ -36,6 +36,7 @@ public:
         float since = 0;  // the time of the match when it made the last one
     };
     const Fighter& fighter(int who) const { return fighters_[size_t(who)]; }
+    bool plays(int who) const { return !out_[size_t(who)]; }
     std::vector<int> standings() const;  // the best first
     int placeOf(int who) const;  // from 1; those with the same kills share it
     bool tied(int who) const;
@@ -102,7 +103,7 @@ public:
     bool arrived(size_t, const Bot&) override { return false; }
     void died(size_t which) override { slain(which, Bot::kPlayer); }
     void slain(size_t which, int by) override;
-private:
+protected:
     struct Actor {
         bool alive = false, placed = false, refills = false;
         Vec3 feet, fell;  // where it is, and where it died
@@ -151,6 +152,7 @@ private:
     std::vector<int> sights_;  // of each start: how many of the living see it
     size_t counted_ = 0;
     std::array<Fighter, kFighters> fighters_{};
+    std::array<bool, kFighters> out_{};  // nobody has that place
     std::array<Actor, kBots> actors_{};
     std::vector<Pack> packs_;
     int packsMade_ = 0;

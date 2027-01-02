@@ -53,6 +53,7 @@ namespace wire {
 
     struct Shot { uint16_t number = 0; uint8_t who = 0, gun = 0; Vec3 from, dir; float dist = 0; bool hits = false; };
     struct Other { uint8_t place = 0, gun = 0; bool ground = false, zoomed = false, safe = false, reloads = false; Vec3 pos, vel; float yaw = 0, pitch = 0, height = 196; };
+    struct Pack { uint16_t id = 0; Vec3 at; float left = 0; };
     struct Line { uint8_t place = 0; bool person = false; uint16_t kills = 0, deaths = 0, ping = 0; };
 
     // How the match is, for one of the people in it. mine: what the game goes on from, playing again the inputs after done.
@@ -60,12 +61,13 @@ namespace wire {
         uint32_t tick = 0, done = 0, clock = 0;  // clock: of the server, in milliseconds
         float wait = 0, left = 0;  // seconds: until it starts, and until it ends
         bool ended = false, alive = false, safe = false;
-        uint8_t life = 0, gun = 0;
+        uint8_t life = 0, gun = 0, goal = 0;
         int health = 0, bullets = 0, reserve = 0;
         float reloads = 0, yaw = 0;
         Player mine;
         std::vector<Other> others;
         std::vector<Shot> shots;
+        std::vector<Pack> packs;
         std::vector<Line> lines;  // empty: as before
     };
     void write(PacketWriter& w, const Snapshot& s);

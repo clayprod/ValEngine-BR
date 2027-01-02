@@ -95,7 +95,7 @@ namespace wire {
         w.u32(s.tick), w.u32(s.done), w.u32(s.clock);
         w.f32(s.wait), w.f32(s.left);
         w.u8(uint32_t(s.ended) | uint32_t(s.alive) << 1 | uint32_t(s.safe) << 2 | uint32_t(s.mine.onGround) << 3);
-        w.u8(s.life), w.u8(s.gun);
+        w.u8(s.life), w.u8(s.gun), w.u8(s.goal);
         w.u16(uint32_t(std::max(0, s.health))), w.u8(uint32_t(std::clamp(s.bullets, 0, 255))), w.u16(uint32_t(std::max(0, s.reserve)));
         w.f32(s.reloads), w.f32(s.yaw);
         const Player& p = s.mine;
@@ -112,6 +112,8 @@ namespace wire {
             w.u16(q.number), w.u8(q.who), w.u8(q.gun), w.u8(q.hits);
             w.place(q.from), w.angle(std::atan2(q.dir.y, q.dir.x)), w.angle(std::atan2(q.dir.z, std::hypot(q.dir.x, q.dir.y))), w.u16(uint32_t(std::clamp(q.dist, 0.f, 65000.f)));
         }
+        w.u8(uint32_t(s.packs.size()));
+        for (const Pack& p : s.packs) w.u16(p.id), w.place(p.at), w.u8(uint32_t(std::clamp(p.left * 10, 0.f, 255.f)));
         w.u8(uint32_t(s.lines.size()));
         for (const Line& l : s.lines) w.u8(l.place | uint32_t(l.person) << 7), w.u16(l.kills), w.u16(l.deaths), w.u16(l.ping);
     }
@@ -122,7 +124,7 @@ namespace wire {
         s.wait = r.f32(), s.left = r.f32();
         const uint32_t f = r.u8();
         s.ended = f & 1, s.alive = f & 2, s.safe = f & 4, s.mine.onGround = f & 8;
-        s.life = uint8_t(r.u8()), s.gun = uint8_t(r.u8());
+        s.life = uint8_t(r.u8()), s.gun = uint8_t(r.u8()), s.goal = uint8_t(r.u8());
         s.health = int(r.u16()), s.bullets = int(r.u8()), s.reserve = int(r.u16());
         s.reloads = r.f32(), s.yaw = r.f32();
         Player& p = s.mine;
@@ -148,6 +150,11 @@ namespace wire {
             s.shots.push_back(q);
         }
         for (uint32_t n = r.u8(); n && r.good; n--) {
+            Pack p;
+            p.id = uint16_t(r.u16()), p.at = r.place(), p.left = float(r.u8()) / 10;
+            s.packs.push_back(p);
+        }
+        for (uint32_t n = r.u8(); n && r.good; n--) {
             Line l;
             const uint32_t q = r.u8();
             l.place = q & 127, l.person = q & 128;
@@ -162,7 +169,7 @@ namespace wire {
         w.u32(i.number), w.u32(i.sawTick), w.u8(i.life);
         w.u8(uint8_t(int8_t(std::lround(i.forward * 100)))), w.u8(uint8_t(int8_t(std::lround(i.side * 100))));
         w.f32(i.yaw), w.f32(i.pitch);
-        w.u8(uint32_t(i.jump) | uint32_t(i.crouch) << 1 | uint32_t(i.walk) << 2 | uint32_t(i.fire) << 3 | uint32_t(i.aim) << 4 | uint32_t(i.reload) << 5);
+        w.u8(uint32_t(i.jump) | uint32_t(i.crouch) << 1 | uint32_t(i.walk) << 2 | uint32_t(i.fire) << 3 | uint32_t(i.aim) << 4 | uint32_t(i.reload) << 5 | uint32_t(i.knife) << 6);
         w.u8(uint8_t(int8_t(i.buys)));
     }
     RoomInput readInput(PacketReader& r) {
@@ -171,7 +178,7 @@ namespace wire {
         i.forward = float(int8_t(r.u8())) / 100, i.side = float(int8_t(r.u8())) / 100;
         i.yaw = r.f32(), i.pitch = r.f32();
         const uint32_t f = r.u8();
-        i.jump = f & 1, i.crouch = f & 2, i.walk = f & 4, i.fire = f & 8, i.aim = f & 16, i.reload = f & 32;
+        i.jump = f & 1, i.crouch = f & 2, i.walk = f & 4, i.fire = f & 8, i.aim = f & 16, i.reload = f & 32, i.knife = f & 64;
         i.buys = int8_t(r.u8());
         return i;
     }

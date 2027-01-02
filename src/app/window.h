@@ -17,6 +17,8 @@ struct UiState {
     int captureRest = 0;  // frames in which the mouse button just chosen is not yet a click of the menu
     bool holdsEscape = false;  // a list, a question or a text being written takes the Esc
     std::wstring dropped;  // a file let go over the window; whoever takes it empties it
+    bool mayWrite = false, writing = false, written = false;  // the chat with other people: Enter begins a line, and ends it
+    std::wstring line;
     bool unattended = false;  // a test: nothing may open another window, or touch the mouse and the clipboard
 };
 

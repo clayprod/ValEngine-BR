@@ -14,6 +14,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         options.drill = program.next->drill;
         options.deathmatch = program.next->deathmatch;
         options.retake = program.next->retake;
+        program.online = program.next->online;
         options.test.clicks.clear();
     }
 }

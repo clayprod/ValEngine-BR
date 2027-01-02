@@ -46,7 +46,7 @@ std::string App::chatNumbers(double seconds) const {
 // Before the numbers go back to zero, and when the game closes.
 void App::chatMatch() {
     chatFrom = {};
-    if (rhythm || (scoreboard.shots == 0 && scoreboard.kills == 0)) return;
+    if (rhythm || online() || (scoreboard.shots == 0 && scoreboard.kills == 0)) return;
     chat.say(Channel::Match, tr("Match over: ") + chatNumbers(matchTime) + (deaths ? line(", %d %s", deaths, deaths == 1 ? tr("death") : tr("deaths")) : ""), time);
 }
 
@@ -205,5 +205,6 @@ bool App::chatPopups() const { return settings.showHud > 0 && settings.showChat 
 
 void App::hudChat() {
     const auto& keys = settings.keys.t[ActChat];
-    gameHud.drawChat(chat, chatOpen, chatPopups(), tr("Mouse wheel scrolls, ") + tr(keyName(keys[0] ? keys[0] : keys[1])) + tr(" closes"));
+    const std::string line = textOf(ui.line);
+    gameHud.drawChat(chat, chatOpen, chatPopups(), tr("Mouse wheel scrolls, ") + tr(keyName(keys[0] ? keys[0] : keys[1])) + tr(" closes"), ui.writing ? &line : nullptr);
 }

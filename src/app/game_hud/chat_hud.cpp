@@ -21,6 +21,7 @@ namespace {
             case ChatLog::Channel::Match: return {.3255f, .5647f, .702f};
             case ChatLog::Channel::Warning: return {1, .3438f, .9331f};
             case ChatLog::Channel::Error: return {.8714f, .107f, .0953f};
+            case ChatLog::Channel::All: return {.85f, .85f, .85f};
             default: return {1, .7529f, .2353f};
         }
     }
@@ -94,7 +95,8 @@ namespace {
 
 void GameHud::scrollChat(float notches) { chatScroll_ = std::max(0.f, chatScroll_ + notches * 40); }
 
-void GameHud::drawChat(const ChatLog& chat, bool open, bool popups, const std::string& hint) {
+void GameHud::drawChat(const ChatLog& chat, bool open, bool popups, const std::string& hint, const std::string* writing) {
+    open |= writing != nullptr;
     // on a screen that is not 16:9 the life comes closer to the corner: the chat goes over it
     const float up = kLeft + kWidth > art.width() / 2 - kLifeLeft ? kLifeTall : 0, top = kTop - up, bottom = kBottom - up;
     const float end = bottom - kBar - (open ? kFooter : 0);  // the place of the bar stays empty while closed: the messages never jump
@@ -132,9 +134,17 @@ void GameHud::drawChat(const ChatLog& chat, bool open, bool popups, const std::s
     if (whole && chatScroll_ > 0) chatScroll_ = std::max(0.f, chatScroll_ - std::max(0.f, y - top));
     const float bar = bottom - kBar;
     art.rect({kLeft, bar}, {kWidth, kBar}, kBarBack);
-    const std::string name = tr(ChatLog::name(ChatLog::Channel::System));
+    const auto channel = writing ? ChatLog::Channel::All : ChatLog::Channel::System;
+    const std::string name = tr(ChatLog::name(channel));
     const ImVec2 size = art.measure(HudArt::Regular, 12, name);
-    art.text(HudArt::Regular, 12, {kLeft + kBefore, bar + (kBar - size.y) / 2}, name, colorOf(ChatLog::Channel::System));
-    art.text(HudArt::Regular, 12, {kLeft + kBefore + 10 + size.x, bar + (kBar - size.y) / 2}, hint, kHint);
+    art.text(HudArt::Regular, 12, {kLeft + kBefore, bar + (kBar - size.y) / 2}, name, colorOf(channel));
+    const float from = kLeft + kBefore + 10 + size.x;
+    if (!writing) art.text(HudArt::Regular, 12, {from, bar + (kBar - size.y) / 2}, hint, kHint);
+    else {
+        // the end of a long line is what is seen
+        std::string end = *writing;
+        while (!end.empty() && art.measure(HudArt::Regular, 12, end).x > kLeft + kWidth - 40 - from) end.erase(0, Pen::after(end, 0));
+        art.text(HudArt::Regular, 12, {from, bar + (kBar - size.y) / 2}, end + (std::fmod(now_, 1.) < .5 ? "|" : ""), kWords);
+    }
     art.image(art.find("chat_arrow"), {kLeft + kWidth - 27, bar + 4}, {24, 24}, {}, true, true);  // upside down while open
 }

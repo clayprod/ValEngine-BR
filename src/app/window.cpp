@@ -33,6 +33,23 @@ static LRESULT CALLBACK windowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         const Renderer& r = *ui.renderer;
         l = MAKELPARAM(int(float(GET_X_LPARAM(l)) * r.screenWidth() / r.windowWidth()), int(float(GET_Y_LPARAM(l)) * r.screenHeight() / r.windowHeight()));
     }
+    if (ui.writing && !ui.menuOpen) {
+        // the keyboard is of the line; what is let go still goes on below
+        if (m == WM_CHAR) {
+            if (w >= 32 && w != 127 && ui.line.size() < 120) ui.line += wchar_t(w);
+            else if (w == 8 && !ui.line.empty()) ui.line.pop_back();
+            return 0;
+        }
+        if (m == WM_KEYDOWN) {
+            if (w == VK_RETURN) ui.writing = false, ui.written = true;
+            else if (w == VK_ESCAPE) ui.writing = false, ui.line.clear();
+            return 0;
+        }
+    } else if (m == WM_KEYDOWN && w == VK_RETURN && ui.mayWrite && !(l & (1 << 30))) {
+        ui.writing = true;
+        ui.line.clear();
+        return 0;
+    }
     if (ui.ready && (ui.menuOpen || ui.shopOpen || released) && ImGui_ImplWin32_WndProcHandler(h, m, w, l)) return 1;
     switch (m) {
         case WM_INPUT:

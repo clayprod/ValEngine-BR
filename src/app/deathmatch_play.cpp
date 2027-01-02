@@ -66,7 +66,7 @@ bool App::mayBuy() {
 void App::stepDeathmatch() {
     Deathmatch* d = deathmatch();
     if (!d) return;
-    d->setRank(int(settings.botsRank));
+    if (!online()) d->setRank(int(settings.botsRank));
     const Vec3 ear = camera.eye;
     for (const BotKill& k : std::exchange(bots.kills, {})) {
         if (size_t(k.by) >= bots.list.size() || size_t(k.who) >= bots.list.size()) continue;
@@ -122,6 +122,13 @@ void App::narrateDeathmatch() {
 }
 
 GameHud::Fighter App::fighterOf(int who) const {
+    if (const OnlineMatch* m = online()) {
+        constexpr int kUnseen = 9999;  // never on the screen yet: nobody knows its face
+        const int place = who <= 0 ? -1 : who - 1;
+        GameHud::Fighter f = fighter(place < 0 ? -1 : size_t(place) < bots.list.size() ? bots.list[size_t(place)].agent < 0 ? kUnseen : bots.list[size_t(place)].agent : kUnseen);
+        if (const std::string name = m->nameOf(std::max(who, 0)); !name.empty()) f.name = name;
+        return f;
+    }
     if (who <= 0) return fighter(-1);
     return size_t(who) <= bots.list.size() ? fighter(std::max(bots.list[size_t(who - 1)].agent, 0)) : GameHud::Fighter{};
 }
@@ -153,7 +160,7 @@ void App::boardDeathmatch() {
         const Bot* b = who > 0 && size_t(who) <= bots.list.size() ? &bots.list[size_t(who - 1)] : nullptr;
         rows.push_back({f.face, f.name, text(d.goal()) + tr(" kills to win"), who ? b && b->alive : alive,
             {{tr("KILLS"), 144, {text(s.kills)}}, {"KDA", 144, {text(s.kills), text(s.deaths), "0"}},
-                {tr("LOADOUT"), 180, {}, who == 0 ? gunName(gunInHand()) : b ? gunName(b->gun) : ""}, {tr("PING"), 66, {"0"}}}, who == 0});
+                {tr("LOADOUT"), 180, {}, who == 0 ? gunName(gunInHand()) : b ? gunName(b->gun) : ""}, {tr("PING"), 66, {text(online() ? online()->pingOf(who) : 0)}}}, who == 0});
     }
     gameHud.drawBoard(rows);
 }

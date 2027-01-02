@@ -108,13 +108,19 @@ void Room::load(Seat& s, const WeaponStats& w) {
     s.who.reserve = w.reserve;
     s.who.reloads = 0;
     s.recoil.use(&w);
-    s.recoil.reset(seed_ + tick_);
+    s.recoil.reset(swayOf(s.who.life, s.who.gun));
+    s.recoil.scatter(secret_());
 }
 
 void Room::prepare(size_t which, Bot& b, float dt) {
+    const size_t packs = match_.packs().size();
     match_.prepare(which, b, dt);
     if (!person(which)) return;
     Seat& s = seats_[which];
+    if (match_.packs().size() < packs) {
+        const WeaponStats& w = bots.statsOf(b.gun);
+        s.who.bullets = w.magazine, s.who.reserve = w.reserve, s.who.reloads = 0;
+    }
     const RoomInput before = s.now;
     if (!s.waiting.empty()) {
         s.now = s.waiting.front();
@@ -146,7 +152,12 @@ void Room::prepare(size_t which, Bot& b, float dt) {
     }
     b.yaw = b.gaze = s.now.yaw;
     b.motion.pitch = s.now.pitch;
-    b.zoomed = s.now.aim && !bots.statsOf(b.gun).zoom.empty();
+    b.zoomed = s.now.aim && !s.now.knife && !bots.statsOf(b.gun).zoom.empty();
+    b.pace = paceOf(s.now, bots.statsOf(b.gun)) / std::max(.1f, bots.statsOf(b.gun).speed);
+}
+
+float Room::paceOf(const RoomInput& i, const WeaponStats& w) {
+    return i.knife ? 1 : w.speed * (i.aim && !w.zoom.empty() ? w.zoomSpeed : 1);
 }
 
 Command Room::drive(size_t which, const Bot& b, float dt) {
@@ -237,7 +248,7 @@ void Room::shoot(size_t which, float dt) {
         s.who.reserve -= more;
         s.who.reloads = 0;
     }
-    if (match_.holds()) return;
+    if (match_.holds() || s.now.knife) return;
     if ((s.now.reload && s.who.bullets < w.magazine) || s.who.bullets <= 0) {
         if (s.who.reserve > 0) {
             s.who.reloads = std::max(.01f, w.reload.duration);

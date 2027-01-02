@@ -75,7 +75,7 @@ namespace {
 }
 
 int main(int argc, char** argv) try {
-    std::setvbuf(stdout, nullptr, _IOLBF, 1024);
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     const auto port = uint16_t(number("PORT", 27015, 1, 65535));
     const std::string what = argc > 1 ? argv[1] : "";
     if (what == "--health") return health(port);

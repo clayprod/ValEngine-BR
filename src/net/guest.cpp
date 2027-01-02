@@ -1,5 +1,6 @@
 #include "net/guest.h"
 #include <algorithm>
+#include <utility>
 
 using namespace wire;
 
@@ -98,7 +99,7 @@ void Link::got(ByteView p, double now) {
         if (n != next) continue;
         event_ = n;
         if (e.kind == Event::Who && e.who < names_.size()) names_[e.who] = e.text;
-        if (e.kind == Event::Gone && e.who < names_.size()) names_[e.who].clear();
+        if (e.kind == Event::Gone && e.who < names_.size()) e.text = std::exchange(names_[e.who], {});
         if (e.kind == Event::NewMap) map_ = e.text;
         events.push_back(std::move(e));
     }

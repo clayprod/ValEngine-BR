@@ -20,6 +20,7 @@
 #include "engine/render/renderer.h"
 #include "engine/render/scene.h"
 #include "engine/render/sign.h"
+#include "net/online_match.h"
 #include "game/audio/narrator.h"
 #include "game/audio/ambience.h"
 #include "game/audio/surface_sounds.h"
@@ -92,7 +93,7 @@ private:
     void close();
     void keepSettings();
     void message(const std::string& text, const char* title, UINT icon) const;
-    bool playing() const { return !ui.menuOpen && (ui.focused || test.on); }
+    bool playing() const { return online() || (!ui.menuOpen && (ui.focused || test.on)); }  // the others do not wait for a menu
     const Camera& viewCamera() const { return test.hasCamera ? test.camera : camera; }
     double elapsed() const { return time - startTime; }  // seconds since the match opened
 
@@ -193,11 +194,23 @@ private:
     // deathmatch_play.cpp
     Deathmatch* deathmatch() const { return dynamic_cast<Deathmatch*>(drill.get()); }  // null in anything else
     void playDeathmatch();
+
+    // online_play.cpp: a match of a server
+    OnlineMatch* online() const;
+    static const char* whyOut(wire::No why);
+    void playOnline(const OnlineTarget& where);
+    void leaveServer(const std::string& why);
+    void pollOnline();
+    void onlineNews();
+    void stepOnline(const Command& c, const MovementSettings& mov);
+    void onlineChat();
+    void homeServers();
     void standUp();  // where the deathmatch says
     void returnToMatch();
     void stepDeathmatch();  // once per frame, while playing
     void rewardKills(int kills);
     bool mayBuy();
+    bool mayHold(size_t slot) const { return !online() || loadout[slot] == wantedWeapon; }  // a server gives one gun for each life
     void narrateDeathmatch();
     void hudDeathmatch();
     void boardDeathmatch();
@@ -307,7 +320,7 @@ private:
 
     // menu/main_menu.cpp
     void playPage();
-    enum PlayPage { HomePage, MapsPage, DeathmatchPage, RetakePage, kPlayPages };  // the pages of Play, in the main menu
+    enum PlayPage { HomePage, MapsPage, DeathmatchPage, RetakePage, ServersPage, kPlayPages };  // the pages of Play, in the main menu
     void homePage();
     void homeDeathmatch();
     void homeRetake();
@@ -508,7 +521,14 @@ private:
     Glass glass;
     RangeBackdrop rangeBackdrop;
     std::unique_ptr<RhythmStage> rhythm;  // only in the rhythm room
+    UdpSocket onlineSocket;  // before drill: it says goodbye through it
+    OnlineTarget target;
     std::unique_ptr<Drill> drill;  // only in a drill of a map
+    OnlineMatch* onlineMatch = nullptr;  // that one, when it is of a server
+    std::optional<std::pair<wire::Event, double>> lastHurt;  // and when
+    float gunOff = 0, bulletsOff = 0;  // seconds of saying something else than the server
+    bool fireAsked = false, reloadAsked = false;  // since the last step
+    char playerName[24]{}, serverAddress[136]{}, serverPassword[40]{};
     std::string drillTitle, drillNotice, settingsNotice;
     double drillNoticeAt = 0, drillSharedAt = -9, settingsNoticeAt = -99;
     DrillPlan importedDrill;

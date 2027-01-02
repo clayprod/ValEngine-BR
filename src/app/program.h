@@ -8,12 +8,19 @@
 #include "engine/render/renderer.h"
 #include "game/drills/drill_kind.h"
 #include "game/weapons/skins.h"
+#include "net/server_list.h"
 #include "update/updater.h"
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
+
+// A server to play in.
+struct OnlineTarget {
+    Address at;
+    std::string name, player, password;  // password: only while the game is open
+};
 
 struct Program {
     HWND window = nullptr;
@@ -32,7 +39,12 @@ struct Program {
         std::wstring map;  // the name of its file, without the extension
         std::filesystem::path drill;  // one made in the editor, to play as soon as the map opens
         bool deathmatch = false, retake = false;  // or one of these
+        std::optional<OnlineTarget> online;
     };
+    std::optional<OnlineTarget> online;  // the server of this place
+    ServerList servers;
+    bool serversRead = false;
+    std::string serverNotice;  // why the last one was left
     std::wstring map;  // the one chosen in the main menu
     DrillGoal goal = DrillGoal::PreAim;  // and which of its drills are seen
     int playPage = 0;  // the one of Play that was open: it is still there on the way back from a map

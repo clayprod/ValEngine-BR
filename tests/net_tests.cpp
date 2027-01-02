@@ -1,6 +1,7 @@
 // The server and the game through a bad network: what gets lost, comes twice, comes late, or was never theirs.
 #include "net/guest.h"
 #include "net/host.h"
+#include "net/online_match.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -331,6 +332,87 @@ int main() {
         }
         verifies("where it says it is, the server finds it there too (cm)", worst, 0, .5f);
         verifies("   every time", float(times), 150, 200);
+    }
+
+    std::printf("== the match as one person sees it ==\n");
+    {
+        HostSettings w;
+        w.room.places = 8;
+        w.room.goal = 100;
+        w.room.rank = 5;
+        std::mt19937 rng(8);
+        struct Going { double at; bool up; std::vector<uint8_t> b; };
+        std::vector<Going> going;
+        double now = 50;
+        const Address who = address(1, 5);
+        const auto put = [&](bool up, ByteView b) { if (rng() % 100 >= 5) going.push_back({now + .02 + float(rng() % 100) / 10000, up, {b.begin(), b.end()}}); };
+        Host host(w, one, [&](const Address&, ByteView b) { put(false, b); });
+        OnlineMatch m(*one->world, [&](ByteView b) { put(true, b); });
+        m.link.files = [&](const std::string&) { return std::optional<uint64_t>(77); };
+        m.link.begin("Ana", "", now);
+        Bots bots;
+        bots.pilot = &m;
+        bots.rules = Deathmatch::place().bots;
+        bots.rules.living = Room::kMostPlaces;
+        bots.rules.playerOut = true;
+        bots.rules.respawn = 0;
+        bots.reset(1);
+        Player me;
+        std::vector<std::array<std::pair<bool, Vec3>, 14>> was;
+        float worst = 0, slipped = 0, seen = 0;
+        int born = 0, bodies = 0, ghosts = 0, steps = 0;
+        size_t deaths = 0;
+        RoomInput keys;
+        keys.forward = 1;
+        for (int k = 0; k < 128 * 40; k++) {
+            now += kStep;
+            for (size_t i = 0; i < going.size();) {
+                if (going[i].at > now) { i++; continue; }
+                const Going g = std::move(going[i]);
+                going.erase(going.begin() + std::ptrdiff_t(i));
+                if (g.up) host.got(who, g.b, now);
+                else m.link.got(g.b, now);
+            }
+            host.step(now);
+            std::array<std::pair<bool, Vec3>, 14> all{};
+            const Bots& real = host.room().bots;
+            for (size_t i = 0; i < real.list.size(); i++) all[i] = {real.list[i].alive, real.list[i].j.pos};
+            was.resize(host.room().tick() + 1);
+            was[host.room().tick()] = all;
+            m.update(now);
+            if (!m.isIn()) continue;
+            born += m.correct(me, bots);
+            if (k > 128 * 9) slipped = std::max(slipped, std::sqrt(dot(m.slip, m.slip)));
+            keys.yaw += .006f;
+            keys.fire = k % 40 < 20;
+            m.move(me, keys, bots);
+            if (k % 2 == 0) m.link.flush(now);
+            m.follow(bots);
+            Player away;
+            away.pos = {0, 0, -1e5f};
+            bots.step(*one->world, away, {});
+            for (const auto& e : m.news) deaths += e.kind == wire::Event::Killed && e.other != m.me();
+            m.news.clear();
+            const size_t t = m.link.sawTick;
+            if (k < 128 * 8 || t >= was.size()) continue;
+            for (size_t i = 0; i < bots.list.size(); i++) {
+                const Bot& b = bots.list[i];
+                bodies += !b.alive && b.exists;
+                if (!b.alive) continue;
+                steps++;
+                if (!was[t][i].first) { ghosts++; continue; }
+                const Vec3 d = b.j.pos - was[t][i].second;
+                worst = std::max(worst, std::sqrt(dot(d, d)));
+                seen++;
+            }
+        }
+        verifies("it gets in and lives", float(born), 1, 60);
+        verifies("the others are where they were (cm, the worst of all)", worst, 0, 45);
+        verifies("   and many are seen", seen / (128 * 32), .5f, 7);
+        verifies("nobody stands there after dying (%)", float(ghosts) * 100 / float(std::max(1, steps)), 0, 1);
+        verifies("   who dies leaves a body", float(deaths > 3 && bodies > 100), 1, 1);
+        verifies("the player is hardly ever corrected (cm)", slipped, 0, 120);
+        verifies("the score comes", float(m.standings().size()), 8, 8);
     }
 
     std::printf("== one map after the other ==\n");

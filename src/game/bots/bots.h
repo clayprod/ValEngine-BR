@@ -112,6 +112,7 @@ struct Bot {
     bool asked = false, ordered = false;  // asked: appeared because of a mod, and does not come back
     std::optional<Vec3> watches;  // looks at this point, whoever is there
     std::optional<Vec3> pinned;   // is exactly there after this step
+    std::optional<Player> puppet;  // the same, moved somewhere else in every way: by the server of a match
     float pace = 1;               // times its speed
     bool sprays = false;          // shoots straight ahead, at nobody
     int trips = 0;  // moves between A and B; a peeking bot hides at A and shows up at B

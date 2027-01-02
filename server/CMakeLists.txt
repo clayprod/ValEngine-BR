@@ -32,6 +32,7 @@ set(SERVER_SOURCES
   src/game/weapons/weapon_stats.cpp
   src/net/guest.cpp
   src/net/host.cpp
+  src/net/online_match.cpp
   src/net/sha256.cpp
   src/net/socket.cpp
   src/net/stage.cpp

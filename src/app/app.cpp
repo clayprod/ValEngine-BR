@@ -135,6 +135,13 @@ int App::run(HINSTANCE instance) {
         playDeathmatch();
         startClock();
     }
+    if (!test.online.empty())
+        if (const auto at = findAddress(test.online, ServerList::kPort)) program.online = OnlineTarget{*at, "Test", "Tester", ""};
+    if (program.online && level.hasMap) {
+        placeCamera();
+        playOnline(*program.online);
+        startClock();
+    }
     if ((options.retake || test.retake) && takesDrills()) {
         placeCamera();
         if (test.retake) settings.botsEnabled = 1;
@@ -394,9 +401,11 @@ bool App::frame() {
     pollSpike();
     pollAbilities();
     pollWeapons();
+    pollOnline();
     // in a drill, the end of the round is what brings the player back
     if (Deathmatch* d = playing() ? deathmatch() : nullptr) {
-        if (d->over()) restartDrill(), d->skipCountdown();
+        if (online()) {}
+        else if (d->over()) restartDrill(), d->skipCountdown();
         else if (d->mayReturn()) returnToMatch();
     } else if (playing() && (drill ? drill->over() : life <= 0 && test.dieAt <= 0 && time - diedAt > mode->respawnDelay())) retake ? nextRetake() : respawn();
     alive = life > 0;
@@ -419,7 +428,7 @@ bool App::frame() {
     }
     if (drill) {
         if (isPlaying) {
-            if (clicked[ActRestart]) restartDrill();
+            if (clicked[ActRestart] && !online()) restartDrill();
             roundSounds();
             countdown.update(sound, drill->wait());
         } else countdown.reset();
@@ -438,6 +447,7 @@ bool App::frame() {
     if (drill) drillKills();
     if (isPlaying && (drill || !ui.shopOpen)) narrate();
     if (test.on) testSequence();
+    onlineChat();
     updateChat();
     followParts();
     ambience.update(sound, hasSound && level.hasMap && !level.isBackdrop && !level.isMenu && !editor, camera.eye,
