@@ -1,8 +1,11 @@
 #include "game/drills/practice.h"
+#include "game/maps/callouts.h"
 #include "game/drills/drill_code.h"
 
 SavedDrill Practice::summary() const {
-    return {file, plan.fullTitle(), plan.spots.size(), plan.defense, plan.site, plan.title, kindOfPractice(group, plan.title)};
+    SavedDrill r{file, plan.fullTitle(), plan.spots.size(), plan.defense, plan.site, plan.title, kindOfPractice(group, plan.title)};
+    r.kind.label = withCallouts(plan.map, r.kind.label);
+    return r;
 }
 
 const std::vector<Practice>& practices() {

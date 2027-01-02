@@ -54,6 +54,7 @@ void App::drawHud() {
         if (gameHud.brightBackground) hudBacking(mode->endlessMagazine(settings));
         if (const float dark = darkness(); dark > 0) gameHud.art.rect({0, 0}, {gameHud.art.width(), 1080}, {0, 0, 0, dark});
         if (!rhythm && settings.shootingError >= 2) gameHud.drawShootingError(shotErrors);  // behind the killfeed, as in the game
+        hudMinimap();
         if (!rhythm) hudGame();
         arena ? hudArena() : hudTop();
         gameHud.drawVersion(options.version);
@@ -138,6 +139,23 @@ void App::hudGame() {
     hudUse();
     hudSpike();
     gameHud.drawKills();
+}
+
+void App::hudMinimap() {
+    if (rhythm || !level.hasMap || level.isBackdrop) return;
+    Minimap::Frame f;
+    f.feet = player.pos;
+    f.eye = camera.eye;
+    f.yaw = yaw;
+    f.fov = camera.fovH;
+    f.alive = alive;
+    f.loud = alive && player.onGround && horizontalSpeed(player) > 400;
+    f.dt = float(std::clamp(time - minimapAt, 0., .25));
+    minimapAt = time;
+    if (const Spike* s = spikeHere(); s && s->state() == Spike::Planted) f.spike = s->pos(), f.planted = true;
+    static const std::vector<Bot> nobody;
+    minimap.watch(level.world(), botsActive() ? bots.list : nobody, f);
+    if (settings.minimap > 0) minimap.draw(gameHud.art, level.world(), settings, f);
 }
 
 void App::hudHitboxes() {

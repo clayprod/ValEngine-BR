@@ -63,6 +63,7 @@ struct Settings {
     float arenaBots = 4, arenaFar = 27;  // alive at the same time; meters from the center where the farthest ones appear
     float arenaShoot = 0, arenaComes = 1, arenaTricks = 1;  // shoot back; run to the center; jump and crouch
     float billboards = 1;  // on the walls of the maps
+    float minimap = 1, minimapRotates = 1, minimapCentered = 1, minimapNames = 1, minimapSize = 1, minimapZoom = 1;
     float xray = 0;  // the bots are seen through the walls
     float healOnKill = 0;  // 0 by mode (defense heals, attack does not), 1 always heal to full, 2 never heal
     float outline = 1, outlineColor = 0;  // see BotHighlight

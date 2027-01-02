@@ -228,7 +228,7 @@ void DefenseDrill::prepare(size_t which, Bot& b, float dt) {
     a.fights = sees || (a.fights && a.lost < kGoesOn);
     b.zoomed = isSniper(b.gun) && sees && horizontalSpeed(b.j) < 60;
     b.dozes = ended();
-    b.holdsFire = ended() || horizontalSpeed(b.j) > 60 || !b.j.onGround;
+    b.holdsFire = ended() || (plan_.quickDefuse && spike_ && plan_.spike->seconds - spike_->left() < DrillPlan::kTruce) || horizontalSpeed(b.j) > 60 || !b.j.onGround;
     a.unseen = a.walker.there && (!b.seesPlayer || b.barred) && a.reaction.does() == Reaction::Nothing ? a.unseen + dt : 0;
 }
 

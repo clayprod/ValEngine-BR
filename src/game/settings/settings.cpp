@@ -27,6 +27,12 @@ template <class F> static void fields(Settings& a, F f) {
     f("anisotropic_filtering", a.anisotropic, 1.f, 16.f);
     f("xray", a.xray, 0.f, 1.f);
     f("billboards", a.billboards, 0.f, 1.f);
+    f("minimap", a.minimap, 0.f, 1.f);
+    f("minimap_rotates", a.minimapRotates, 0.f, 1.f);
+    f("minimap_centered", a.minimapCentered, 0.f, 1.f);
+    f("minimap_names", a.minimapNames, 0.f, 1.f);
+    f("minimap_size", a.minimapSize, .8f, 1.5f);
+    f("minimap_zoom", a.minimapZoom, .6f, 1.5f);
     f("vsync", a.vsync, 0.f, 1.f);
     f("toggle_aim", a.toggleAim, 0.f, 1.f);
     f("toggle_scope", a.toggleScope, 0.f, 1.f);

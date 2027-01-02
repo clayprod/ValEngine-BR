@@ -411,7 +411,7 @@ void AttackDrill::prepare(size_t which, Bot& b, float dt) {
     const bool fights = b.fights();
     b.zoomed = isSniper(b.gun) && fights && horizontalSpeed(b.j) < 60;
     b.dozes = holds();
-    b.holdsFire = holds() || end_ != End::None || horizontalSpeed(b.j) > 60 || !b.j.onGround;
+    b.holdsFire = holds() || (plan_.quickDefuse && played_ < DrillPlan::kTruce) || end_ != End::None || horizontalSpeed(b.j) > 60 || !b.j.onGround;
     a.lost = fights ? 0 : a.lost + dt;
     if (a.lost > .5f) a.instincts.calm();
     b.defuses = false;

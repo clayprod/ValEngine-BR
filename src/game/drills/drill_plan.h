@@ -27,7 +27,7 @@ struct DrillSpot {
 
 struct DrillPlan {
     static constexpr int kMostSpots = 60, kMostBots = 30, kMostSteps = 24, kMostAtOnce = 10, kMostEnemies = 30, kMostOften = 100;
-    static constexpr float kLeastFuse = 5;
+    static constexpr float kLeastFuse = 5, kTruce = 1.2f;  // kTruce: seconds in which nobody shoots yet, of Retake
     std::string title = "New drill";
     std::string site;  // one of regionsOf(map); empty: others
     std::string map;  // name of the map file, without extension

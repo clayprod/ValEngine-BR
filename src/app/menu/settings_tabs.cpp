@@ -41,11 +41,9 @@ void App::generalPage() {
             tr("IMPORT")))
         importValorantSettings();
     kit.beginList("general", MenuKit::kTop);
-    int language = int(settings.language);
-    if (kit.dropdown(tr("Language"), language, hud::languageNames()))
-        settings.language = Language(language);
-    if (!hud::canDisplay(settings.language))
-        kit.note(tr("Install the corresponding language fonts in Windows and restart ValEngine."));
+    int language = settings.language == Language::Portuguese;
+    if (kit.dropdown(tr("Language"), language, {localeInfo(Language::English).name, localeInfo(Language::Portuguese).name}))
+        settings.language = language ? Language::Portuguese : Language::English;
     kit.section(tr("ACCESSIBILITY"));
     const std::string xrayHint = tr("Shows every bot through the walls, in all modes. Its key, ") + keyName(settings.keys.t[ActXray][0]) + tr(", turns it on and off while playing.");
     kit.onOff(tr("X-Ray"), settings.xray, xrayHint.c_str());
@@ -74,6 +72,18 @@ void App::generalPage() {
     kit.inside(true);
     kit.enabled(settings.killBanner > 0);
     if (kit.onOff(tr("Show Skull in the Default Banner"), settings.skull)) banner.skull(settings.skull > 0);
+    kit.enabled(true);
+    kit.inside(false);
+
+    kit.section(tr("MINIMAP"));
+    kit.onOff(tr("Show Minimap"), settings.minimap, tr("The floor of the map, what you see, the enemies in sight and where each one was seen last."));
+    kit.inside(true);
+    kit.enabled(settings.minimap > 0);
+    kit.pair(tr("Rotate"), settings.minimapRotates, tr("Fixed"), tr("Rotate"), tr("Rotate: where you look is always up."));
+    kit.onOff(tr("Keep Player Centered"), settings.minimapCentered, tr("Off: the whole map at once."));
+    kit.slider(tr("Minimap Size"), settings.minimapSize, .8f, 1.5f, 2);
+    kit.slider(tr("Minimap Zoom"), settings.minimapZoom, .6f, 1.5f, 2);
+    kit.onOff(tr("Show Region Names"), settings.minimapNames);
     kit.enabled(true);
     kit.inside(false);
 

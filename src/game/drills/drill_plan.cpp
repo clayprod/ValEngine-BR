@@ -1,4 +1,5 @@
 #include "game/drills/drill_plan.h"
+#include "game/maps/callouts.h"
 #include "engine/core/safe_file.h"
 #include "game/ui/language.h"
 #include <algorithm>
@@ -176,6 +177,7 @@ std::vector<SavedDrill> savedDrills(const std::filesystem::path& folder, const s
         DrillPlan p;
         if (f.path().extension() != L".drill" || !loadPlan(p, f.path()) || p.map != map) continue;
         r.push_back({f.path(), p.fullTitle(), p.spots.size(), p.defense, p.site, p.title, kindOf(p.title, p.defense)});
+        r.back().kind.label = withCallouts(map, r.back().kind.label);
     }
     std::sort(r.begin(), r.end(), [](const SavedDrill& a, const SavedDrill& b) {
         if (a.site != b.site) return comesBefore(a.site, b.site);

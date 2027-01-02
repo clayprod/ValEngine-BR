@@ -76,6 +76,7 @@ int App::run(HINSTANCE instance) {
         settings.antiAliasing = test.antiAliasing;
         settings.anisotropic = test.anisotropic;
     }
+    if (settings.language != Language::Portuguese) settings.language = Language::English;  // the two this version offers
     if (test.on) settingsFile = test.folder / "settings.ini";  // never the one of whoever is using the computer
     settingsKept = settingsText(settings);
     selectLanguage();
@@ -233,6 +234,7 @@ bool App::loadLevel() {
             startFromMap(level);
             ambience.open(std::filesystem::path(level.file).replace_extension(L".amb").wstring());
             findWays();
+            minimap.open(renderer.dev(), textOf(level.name), ways);
             parts.init(level.map);
             portals.init(level.map);
             mapUse.init(&level.map, &parts);

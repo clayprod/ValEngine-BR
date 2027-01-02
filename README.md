@@ -25,7 +25,7 @@ You need 64-bit Windows 10 or 11, VALORANT installed and about 10 GB of free spa
 
 Only use it with VALORANT closed. It never opens or changes the game, but Riot gives no guarantee about programs like this one.
 
-It starts in English. Portuguese, Spanish, French and Chinese are in **General > Language**.
+It is in English and in Brazilian Portuguese, callouts included: **General > Language**.
 
 ## What you can play
 
@@ -78,6 +78,7 @@ The weapon has the recoil and the spread of the game. To make every shot go to t
 - 559 drills on 13 maps, 156 angles to hold, each one also in waves, and sessions with drills of any map
 - Bots that stand still in pre-aim drills, and spots drawn by how often players use them
 - The Retake mode and the Arena mode
+- The minimap: what you see, the enemies in sight, where each one was last seen, the reach of your steps and the callout of where you are
 - Billboards on the walls of the maps, which can be turned off in **Video**
 - X-ray (H), MSAA and anisotropic filtering
 - osu! scoring and direct import of osu! beatmaps

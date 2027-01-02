@@ -58,6 +58,8 @@ add_library(val_rules STATIC
   src/game/maps/portals.cpp
   src/engine/physics/rope.cpp
   src/game/maps/ways.cpp
+  src/game/maps/callouts.cpp
+  src/game/maps/floor_picture.cpp
   src/game/modes/arena.cpp
   src/game/mods/mod_file.cpp
   src/game/mods/mod_mesh.cpp
@@ -161,6 +163,7 @@ add_executable(ValEngine WIN32
   src/app/crosshair_view.cpp
   src/app/deathmatch_play.cpp
   src/app/billboards.cpp
+  src/app/minimap.cpp
   src/app/retake_play.cpp
   src/app/drawing.cpp
   src/app/drills/drill_editor.cpp
@@ -236,6 +239,9 @@ foreach(name arena language abilities mods chat movement recoil bots crosshair s
   add_test(NAME ${name} COMMAND ${name}_tests)
   target_link_options(${name}_tests PRIVATE /STACK:8388608)  # they keep whole matches in main
 endforeach()
+add_executable(minimap_tests tests/minimap_tests.cpp)
+target_link_libraries(minimap_tests PRIVATE val_rules)
+add_test(NAME minimap COMMAND minimap_tests)
 add_executable(practice_tests tests/practice_tests.cpp)
 target_link_libraries(practice_tests PRIVATE val_engine)
 target_link_options(practice_tests PRIVATE /STACK:8388608)

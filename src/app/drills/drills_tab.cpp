@@ -1,5 +1,6 @@
 // The drills made in the editor: their list in the menu, going in and out of one, and the frame of the editor.
 #include "app/app.h"
+#include "game/maps/callouts.h"
 #include "game/ui/language.h"
 #include "game/drills/drill_code.h"
 #include "game/drills/practice.h"
@@ -23,7 +24,8 @@ void App::changeMatch(const DrillPlan* plan) {
         level.start = {};
         level.start.pos = plan->start + Vec3{0, 0, 1};
         level.startYaw = plan->yaw;
-        const DrillKind kind = kindOf(plan->title, plan->defense);  // the ones that come with the game are called as in the menu
+        DrillKind kind = kindOf(plan->title, plan->defense);  // the ones that come with the game are called as in the menu
+        kind.label = withCallouts(plan->map, kind.label);
         drillTitle = retake ? std::string(tr("Retake")) + (plan->defense ? tr(": defend") : tr(": attack")) : kind.group == DrillKind::Yours ? plan->fullTitle() : (plan->site.empty() ? "" : plan->site + " - ") + tr(groupName(kind.group)) + ": " + kind.label;
     } else if (deathmatch()) {
         level.drill = Deathmatch::place();  // where one starts is for each match to say

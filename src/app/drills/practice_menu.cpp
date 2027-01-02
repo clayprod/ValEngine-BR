@@ -1,5 +1,6 @@
 // The session: drills of any map to play one after the other. It is made in the list of drills of the main menu.
 #include "app/app.h"
+#include "game/maps/callouts.h"
 #include "engine/core/safe_file.h"
 #include "game/drills/practice.h"
 #include "game/ui/language.h"
@@ -34,7 +35,7 @@ void App::loadRoutine() {
                 // only what is in the folder
                 if (file.parent_path() != drillsFolder() || !loadPlan(plan, file) || plan.spots.empty()) continue;
                 const DrillKind kind = kindOf(plan.title, plan.defense);
-                step = {file, plan.map, plan.site, kind.label, int(kind.group)};
+                step = {file, plan.map, plan.site, withCallouts(plan.map, kind.label), int(kind.group)};
             }
             if (isHere(dataFolder, step.map) && std::none_of(program.routine.begin(), program.routine.end(), [&](const auto& s) { return s.file == step.file; }))
                 program.routine.push_back(std::move(step));
