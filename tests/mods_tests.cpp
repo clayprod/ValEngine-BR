@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <stdexcept>
 
 namespace fs = std::filesystem;
 static int failures = 0;
@@ -120,7 +121,10 @@ struct Fake : ModHost {
     bool down(const std::string& a) override { return a == "fire" && fires; }
     void mouse(float& x, float& y, int& w) override { x = mx, y = my, w = turns; }
     bool sound(const ModFile&, const fs::path& f, float) override { return played.push_back(f.filename().string()), true; }
-    bool cue(const std::string& n) override { return n == "hover" || n == "open" || n == "equip"; }
+    bool cue(const std::string& n) override {
+        if (n == "throws") throw std::runtime_error("broken inside");
+        return n == "hover" || n == "open" || n == "equip";
+    }
     float width() override { return 1920; }
     float textWidth(const std::string& t, const ModPaint& p) override { return float(t.size()) * p.size; }
     void text(const std::string& t, float, float, const ModPaint&) override { drawn.push_back(t); }
@@ -159,7 +163,7 @@ int main(int, char**) {
 
     // paths
     write(all / "secret.txt", "x");
-    for (const char* bad : {"../secret.txt", "a/../../secret.txt", "C:/Windows/win.ini", "/secret.txt", "..\\secret.txt", "", "a//b", ".", "x/..", "main.lua:stream", "//server/x"})
+    for (const char* bad : {"../secret.txt", "a/../../secret.txt", "C:/Windows/win.ini", "/secret.txt", "..\\secret.txt", "", "a//b", ".", "x/..", "main.lua:stream", "//server/x", "caf\xE9.png", "\xFF"})
         check(modPath(all / "one", bad).empty(), std::string("out of its folder: ") + bad);
     check(!modPath(all / "one", "art/icon 1.png").empty(), "a file of its folder");
 
@@ -401,6 +405,12 @@ int main(int, char**) {
     s->update(.1f);
     check(!s->runs() && !s->grabs && s->rules[RuleGravity] == 1 && s->error == "main.lua:1: bad", "what breaks gives everything back: " + s->error);
     check(!run("player.teleport(0/0, 0, 0)")->runs() && !run("player.push(1e300, 0, 0)")->runs(), "no broken numbers in the game");
+    // text that is not UTF-8, as of a main.lua saved with another encoding
+    s = run("print(pcall(util.read, 'caf\xE9.txt'))");
+    check(s->runs() && s->log.size() == 1 && s->log[0].starts_with("false  "), "a name that is not UTF-8 is an error of Lua " + s->error);
+    s = run("pcall(sound.menu, 'throws')");
+    check(!s->runs() && s->error == "broken inside", "what breaks in the game stops the mod, and not the game: " + s->error);
+
     s = run("function on_pause() print('p') end input.grab(true)", "key k = K | T\n");
     s->press("k", true);
     s->release();
