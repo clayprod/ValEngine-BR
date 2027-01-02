@@ -93,8 +93,14 @@ int main(int argc, char** argv) {
     hostile.title = "two\nmap Other";
     hostile.map = "Triad";
     verifies("a title has a single line", readDrillCode(writeDrillCode(hostile), q, why) && q.title == "twomap Other");
-    hostile.map = "..\\Triad";
-    verifies("a map is only a name", refused(writeDrillCode(hostile)));
+    for (const char* map : {"..\\Triad", "../Triad", "..", ".Triad", "C:Triad", "a\nb", "Triad ", " Triad", "a\"b", "a|b", "Triad\x7F"}) {
+        hostile.map = map;
+        verifies("a map is only a name", refused(writeDrillCode(hostile)));
+    }
+    for (const char* map : {"My Map", "Ascent_v2", "Ascent-night", "Ascent (old) 1.2", "A_map_with_a_name_of_more_than_32_letters"}) {
+        hostile.map = map;
+        verifies("the code of a map put there by hand", readDrillCode(writeDrillCode(hostile), q, why) && q.map == map);
+    }
 
     using Names = std::vector<std::string>;
     verifies("the regions of each map", regionsOf("Ascent") == Names{"A", "B", "Mid"} && regionsOf("Triad") == Names{"A", "B", "C", "Mid"} && regionsOf("Jam") == Names{"A", "B", "C"}
