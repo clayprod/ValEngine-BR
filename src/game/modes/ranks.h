@@ -37,4 +37,5 @@ inline void applyRank(BotRules& r, int rank) {
     r.settle = k.settle;
     r.finalError = k.final;
     r.radiant = rank == kRadiant;
+    r.skill = float(rank) / kRadiant;
 }

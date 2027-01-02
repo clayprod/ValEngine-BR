@@ -756,15 +756,19 @@ void Bots::watch(Bot& b, const Vec3& eye, float dt) {
     else if (b.guesses > 0) b.gaze = std::atan2(b.guess.y - from.y, b.guess.x - from.x);
     else if (alert) b.gaze = g;
     else if (b.faces && looksAhead) b.gaze = *b.faces;
-    const float most = 540 * kDegrees * dt, k = 1 - std::exp(-dt * (b.radiant ? 16 : 14));
+    // A wrist stops as sharply as it starts: fast, and with no slow end. The better ones are faster.
+    const bool flicks = rules.lifelike && !b.radiant;
+    const float most = (flicks ? 600 + 500 * b.skill : 540) * kDegrees * dt, least = rules.lifelike ? 70 * kDegrees * dt : 0,
+        k = 1 - std::exp(-dt * (b.radiant ? 16 : flicks ? 14 + 7 * b.skill : 14));
+    const auto flick = [&](float off) { return std::copysign(std::min(std::fabs(off), std::clamp(std::fabs(off) * k, least, most)), off); };
     if (b.watches) {
         const Vec3 to = *b.watches - from;
         b.gaze = std::atan2(to.y, to.x);
-        b.yaw += std::clamp(turnTo(b.yaw, b.gaze) * k, -most, most);
+        b.yaw += flick(turnTo(b.yaw, b.gaze));
         b.motion.pitch += (std::atan2(to.z, std::hypot(to.x, to.y)) - b.motion.pitch) * k;
         return;
     }
-    b.yaw += std::clamp(turnTo(b.yaw, b.gaze) * k, -most, most);
+    b.yaw += flick(turnTo(b.yaw, b.gaze));
     const bool ahead = b.faces && (b.defuses || looksAhead);
     b.motion.pitch += ((ahead ? b.nods : b.aware && b.seesPlayer ? up : rules.lifelike ? b.motion.pitch : 0) - b.motion.pitch) * k;
 }
@@ -792,7 +796,7 @@ void Bots::animate(Bot& b, float dt) {
     constexpr float kStarts = 65 * kDegrees, kMost = 85 * kDegrees, kTurn = 90 * kDegrees, kLasts = .7f;
     const float off = turnTo(m.feet, m.look);
     if (speed > 40) {
-        m.feet += off * (1 - std::exp(-dt * 12));
+        m.feet += off * (1 - std::exp(-dt * 20));
         m.turn = 9;
     } else if (m.turn < kLasts) m.feet += m.turnSide * kTurn * dt / kLasts;
     else if (std::fabs(off) > kStarts) {
@@ -929,6 +933,7 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
         }
         // The deathmatch has its own senses, and fights the same way in every rank.
         const bool radiant = rules.radiant && rules.shootBack && !rules.everyone;
+        b.skill = rules.skill;
         if (b.radiant != radiant) {
             b.radiant = radiant;
             b.tSees = b.angleMemory = 0;
@@ -988,6 +993,7 @@ void Bots::step(const World& m, const Player& player, const MovementSettings& mo
             watch(b, foeEye, dt);
             aim(b, m, foe, dt);
         }
+        b.reacts = rules.reaction * b.ready;
         Command c;
         c.yaw = b.yaw;
         if (pilot) c = pilot->drive(which, b, dt);

@@ -42,6 +42,7 @@ struct BotRules {
     float health = 1;  // times what each one begins with
     std::vector<BotGun> guns{BotGun::Vandal};  // each one that appears rolls one of these; a pilot may give another
     bool radiant = false;  // fast angle holds, short bursts and coordinated peeks
+    float skill = .375f;  // from 0, Iron, to 1, Radiant: how well they move
     bool headshotOnly = false;  // only headshots deal damage to bots
 };
 
@@ -87,8 +88,10 @@ struct Bot {
     bool busy = false;  // on a rope, or with a door in the way: it is not stuck
     float tBreaks = 0;  // seconds until its next shot at that door
     float nods = 0;  // while it looks where the pilot says, how far up or down
+    float reacts = 0;  // seconds from seeing somebody until it may shoot
     float ready = 1;  // lifelike: times the reaction, by how far off the aim was when it saw the player
     bool radiant = false;  // current skill, also available to the drill pilot
+    float skill = .375f;  // the same, from 0 to 1, as in BotRules
     float angleMemory = 0;  // time left expecting a repeat peek after visual contact
     struct {
         Vec3 tracked;  // last visible aim point, smoothed while following a moving opponent

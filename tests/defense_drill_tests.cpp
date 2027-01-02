@@ -127,7 +127,8 @@ int main() {
                 g.run(kStep);
                 const Bot* b = g.first();
                 if (!b) continue;
-                if (contact < 0 && b->aware && b->seesPlayer) contact = tick;
+                if (!b->seesPlayer) contact = -1;  // it only showed a shoulder
+                else if (contact < 0 && b->aware) contact = tick;
                 if (g.shots) {
                     ++fired;
                     first += (tick - contact) * kStep;
