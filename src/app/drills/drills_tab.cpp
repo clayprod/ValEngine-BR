@@ -44,6 +44,7 @@ void App::changeMatch(const DrillPlan* plan) {
 void App::playDrill(const std::filesystem::path& file) {
     DrillPlan plan;
     if (!readPlayable(plan, file) || plan.map != textOf(level.name)) return;
+    ontoFloor(plan, level.world());
     drillFile = file;
     editor.reset();
     if (plan.defense) drill = std::make_unique<DefenseDrill>(plan, level.world(), ways.valid() ? ways.get() : nullptr);
@@ -63,6 +64,7 @@ void App::editDrill(const std::filesystem::path& file) {
         plan.title += " (copy)";
         if (!savePlan(plan, editable)) return tellOfDrills("Could not save an editable copy.");
     }
+    ontoFloor(plan, level.world());
     const Vec3 eye = camera.eye;
     const float side = yaw, up = pitch;
     drillFile = editable;

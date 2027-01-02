@@ -132,6 +132,25 @@ std::optional<size_t> blockedAt(const DrillSpot& spot, const World& world, const
     return {};
 }
 
+void ontoFloor(DrillPlan& plan, const World& world) {
+    const MovementSettings mov;
+    const auto down = [&](Vec3& p) {
+        constexpr float kSame = 12, kMost = 80, kAside = 10;
+        Player j;
+        j.pos = p + Vec3{0, 0, 2};
+        for (float t = 0; t < .6f && !(j.onGround && t > .1f); t += kStep) stepMovement(j, {}, mov, world, kStep);
+        const float by = p.z - j.pos.z;
+        if (j.onGround && by > kSame && by < kMost && flat(j.pos, p) < kAside) p.z = j.pos.z;
+    };
+    down(plan.start);
+    if (plan.spike) down(plan.spike->pos);
+    for (DrillSpot& s : plan.spots) {
+        down(s.pos);
+        if (s.opens) down(*s.opens);
+        for (Vec3& p : s.path) down(p);
+    }
+}
+
 bool SpikeRun::begin(const SpikeRoutes& routes, const Vec3& from) {
     walker_ = {};
     way_ = {};

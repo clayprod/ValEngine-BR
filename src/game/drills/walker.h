@@ -31,6 +31,9 @@ private:
 // The point of the path nobody gets to on foot; empty when all of it can be walked. It walks the path: not for every frame.
 std::optional<size_t> blockedAt(const DrillSpot& spot, const World& world, const MapCpu* map = nullptr);  // map: for its portals and ropes
 
+// Brings every point down to the floor: a map read again may have it a little lower than when the drill was made.
+void ontoFloor(DrillPlan& plan, const World& world);
+
 // A bot that left its place, for the spike or for the player.
 class SpikeRun {
 public:
