@@ -33,7 +33,10 @@ public:
     // The same way, with its corners one at a time: finding them is what takes long, and who walks it only needs the next one.
     struct Walk {
         std::vector<int> points;  // empty: no way
-        size_t corner = 0, sure = 0;  // the last one that was found, and up to where it is known to go straight from there
+        size_t corner = 0;  // the last one that was found
+        // of the next one: up to where it is known to go straight, the farthest it may be, and how much farther it tries now
+        size_t next = 0, last = 0, step = 0;
+        bool grows = false;
         bool whole() const { return corner + 1 >= points.size(); }  // no more corners
     };
     Walk begin(const Vec3& from, const Vec3& to, float most = 6000) const { return {route(nearest(from), nearest(to), most)}; }

@@ -80,6 +80,12 @@ struct Stretch {
     int part = -1;
 };
 
+// A triangle of glass, as it is drawn.
+struct Pane {
+    Vec3 a, b, c;
+    int surface = 0;
+};
+
 class World {
 public:
     void add(const Box& c, int who = 0, int surface = 0);
@@ -109,6 +115,9 @@ public:
     struct Veil { Vec3 center; float radius = 0; };
     std::vector<Veil> veils;
     bool sees(Vec3 from, Vec3 until) const;
+    bool isOpen(Vec3 from, Vec3 until) const;  // the same without the smoke: no wall between, and the glass of one window is not one; two leave too little light
+    // Lets the sight through the triangles that are this glass; raycast and through still find them. Returns how many they are.
+    size_t clear(const std::vector<Pane>& panes);
     size_t triangles() const { return tri_.size(); }
 private:
 
@@ -118,6 +127,7 @@ private:
         unsigned char who;
         unsigned char surface;
         unsigned char part = 0;  // plus one
+        bool clear = false;  // glass one sees through
         uint32_t body = 0;  // triangles joined by their corners are one solid
     };
 
@@ -140,21 +150,26 @@ private:
     static Tri triangle(const Vec3& a, const Vec3& b, const Vec3& c, int who, int surface, int part);
 
     void joinBodies();
-    static constexpr uint32_t kNotSeen = 1u << 7, kNotSolid = 1u << 15;  // marks of who 1 and who 2, in bits that place() leaves free
-    uint32_t place(const Box& b, size_t cell, bool asks) const;
-    template <class Visit> void inside(size_t cell, uint32_t i, uint32_t end, const Box& box, uint32_t without, Visit visit) const;
-    template <class Ask, class Visit> void between(size_t cell, uint32_t without, Ask box, Visit visit) const;
     template <class Visit> void along(const Vec3& from, const Vec3& d, bool withInvisible, float& until, Visit visit) const;
 
     static constexpr float kCell = 200;
     int cell(float v, float base, int n) const;
+    // Where something is as a cell sees it, rounded outwards to whole centimeters, from the corner of the cell.
+    struct Around { int low, high, x0, x1, y0, y1; };
+    Around around(size_t cell, const Box& b) const;
+    // A triangle of a cell. Most of what is in a cell is left out by this alone, four at a time, without reading the triangle, which is far in
+    // the memory: each number of it that is larger than the one of what is asked says that they do not touch.
+    struct Place { uint32_t heights, sides; };
+    static Place has(const Around& a);
+    static Place asks(const Around& a) { return has({a.high, a.low, a.x1, a.x0, a.y1, a.y0}); }
+    // in items_, next to which triangle it is: who 1 and who 2
+    static constexpr uint32_t kNotSeen = 1u << 30, kNotSolid = 1u << 31, kWhich = kNotSeen - 1;
+    template <class Visit> void those(uint32_t i, uint32_t end, const Around& near, uint32_t without, Visit visit) const;
+    template <class Ask, class Visit> void between(size_t cell, uint32_t without, Ask box, Visit visit) const;
     std::vector<Tri> tri_;
     std::vector<Loose> loose_;
     std::vector<Part> parts_{1};  // the first is what never moves
-    std::vector<uint32_t> start_, items_;
-    // of each of items_, one after the other, to leave it out without going to its triangle: its place() and marks, and its heights
-    std::vector<uint32_t> places_;
-    std::vector<float> lows_, highs_;
+    std::vector<uint32_t> start_, items_, heights_, sides_;  // of each of items_, its Place
     // the stretches of items_ that are of a part, never of more than one cell, and which cells have some
     struct Moving { uint32_t from, until; unsigned char part; };
     std::vector<Moving> moving_;

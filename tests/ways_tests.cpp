@@ -82,6 +82,20 @@ static void links() {
         verifies("   and without them it cannot", float(blockedAt(s, m).has_value()), 1, 1);
         verifies("   the same finding the corners on the way", float(together(m, w, from, to, 8, &map)), 128, 60 * 128);
     }
+    // on the rope it forgets where it was going, as when it sees somebody
+    MapUse use;
+    use.init(&map, nullptr);
+    Player j;
+    j.pos = {800, 0, 1};
+    float yaw = 0;
+    for (int i = 0; i < 5 * 128; i++) {
+        Command c;
+        if (!j.rope && i < 128) c.to = Vec3{1120, 0, 600};
+        use.step(0, j, yaw, c, m, true, kStep);
+        stepMovement(j, c, {}, m, kStep);
+    }
+    verifies("with nowhere to go, it does not stay on the rope", float(!j.rope && j.onGround), 1, 1);
+    verifies("   and gets to the floor it was going to", j.pos.z, 595, 610);
 }
 
 int main() {
