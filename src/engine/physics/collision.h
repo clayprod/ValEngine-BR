@@ -140,6 +140,7 @@ private:
     static Tri triangle(const Vec3& a, const Vec3& b, const Vec3& c, int who, int surface, int part);
 
     void joinBodies();
+    template <class Visit> void between(size_t cell, float low, float high, Visit visit) const;
     template <class Visit> void along(const Vec3& from, const Vec3& d, bool withInvisible, float& until, Visit visit) const;
 
     static constexpr float kCell = 200;
@@ -148,6 +149,7 @@ private:
     std::vector<Loose> loose_;
     std::vector<Part> parts_{1};  // the first is what never moves
     std::vector<uint32_t> start_, items_;
+    std::vector<float> lows_, highs_;  // the heights of each of items_, one after the other: everywhere for what moves
     float x0_ = 0, y0_ = 0;
     int nx_ = 0, ny_ = 0;
 };
